@@ -1,0 +1,16 @@
+# Dados brutos: grandes e baixáveis de novo com `python -m src.download`
+data/raw/
+
+# Ambiente virtual: recriável com `pip install -r requirements.txt`
+.venv/
+
+# Banco DuckDB: gerado por `python -m src.build`
+*.duckdb
+*.duckdb.wal
+
+# Cache do Python
+__pycache__/
+
+# Segredos e configurações locais
+.env
+.claude/settings.local.json

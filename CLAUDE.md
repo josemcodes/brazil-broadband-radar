@@ -1,0 +1,157 @@
+# Radar de Conectividade Brasil
+
+Projeto de portfólio do José Rezek (estudante de ADS, foco em dados e IA aplicada), feito para a candidatura ao Programa de Estágio Vivo 2027.
+
+## Objetivo
+
+Responder, com dados públicos, a uma pergunta de negócio de uma operadora como a Vivo:
+
+> Em quais municípios a banda larga fixa e a fibra têm mais espaço para crescer, e onde a Vivo pode agir?
+
+Contexto: a fibra da Vivo alcança 32,4 mi de casas e tem 8,4 mi de clientes (take-up de ~26%, Telefônica Brasil 3T26).
+
+O app tem **dois modos de decisão**, porque a presença da Vivo e a concorrência pesam de formas opostas em cada um:
+
+- **Expandir:** espaço para crescer, pouca presença da Vivo, mercado pouco dominado.
+- **Converter:** a Vivo já tem clientes no município (sinal de rede), mas a participação ainda é baixa.
+
+O passo a passo do MVP está em `PLANO.md`. Trabalhe sempre na etapa que o José indicar e, ao concluir uma etapa, lembre-o de marcar os itens e fazer o commit.
+
+## Como trabalhar comigo (regras para o Claude)
+
+O José está aprendendo e quer entender cada linha, não só ter código funcionando.
+
+1. **Um arquivo por vez.** Antes de escrever, explique o que o arquivo faz, por que ele existe e como se encaixa na pipeline. Espere o José confirmar antes de seguir para o próximo.
+2. **Explique o porquê** das escolhas (sintaxe, estrutura, SQL), com exemplos concretos. Não faça reescritas grandes de uma vez.
+3. **Não avance sozinho.** Nada de criar vários arquivos ou refatorar o projeto sem pedido.
+4. **Pergunte antes** de instalar dependências novas ou mudar a estrutura de pastas.
+5. **Inspecione antes de assumir.** Nunca presuma nomes de colunas, separadores ou encoding dos arquivos da Anatel/IBGE: rode um `DESCRIBE` ou `SELECT ... LIMIT 5` no DuckDB primeiro e mostre o resultado.
+6. **Nunca invente números** (resultados, métricas, municípios). Se um dado não existe ainda, diga.
+7. Quando algo der erro, ajude o José a raciocinar sobre a causa em vez de só entregar a correção.
+
+## Stack
+
+- Python 3.11+ (o cliente DuckDB 2.x exige 3.11 ou mais novo), `venv` + `requirements.txt`
+- **DuckDB** (SQL) para ingestão, limpeza e indicadores; saída em **Parquet**
+- **pandas** só nas bordas (entrada do IBGE, saída para o app)
+- **Streamlit + Plotly** para o app; **geobr / geopandas** para a malha municipal
+- Git pelo terminal, commits pequenos e frequentes (mensagens em inglês, no imperativo: `add download script`)
+
+## Estrutura de pastas
+
+```
+radar-conectividade/
+├── data/
+│   ├── raw/          # ZIP e CSVs brutos (NUNCA vai para o Git)
+│   └── gold/         # municipios.parquet (vai para o Git; é pequeno)
+├── sql/
+│   ├── 01_clean.sql
+│   ├── 02_indicadores.sql
+│   └── 03_score.sql
+├── src/
+│   ├── download.py   # baixa as bases para data/raw
+│   ├── build.py      # roda os SQLs no DuckDB e gera data/gold
+│   └── checks.py     # checagens de qualidade
+├── app/
+│   └── streamlit_app.py
+├── README.md         # em inglês, com resumo em português
+├── requirements.txt
+├── .gitignore
+└── CLAUDE.md
+```
+
+Arquitetura em camadas: **raw → clean → gold → app**. Cada etapa deve poder ser refeita do zero com um comando.
+
+## Fontes de dados
+
+| Base | Uso | Onde |
+|---|---|---|
+| Anatel · Acessos de banda larga fixa (ZIP ~1 GB; inclui satélite/Starlink) | Densidade, % fibra, participação, HHI, crescimento, % via satélite | `https://www.anatel.gov.br/dadosabertos/paineis_de_dados/acessos/acessos_banda_larga_fixa.zip` · glossário: `https://www.anatel.gov.br/dadosabertos/PDA/Acessos/SCM/Glossario.pdf` · página: https://www.gov.br/anatel/pt-br/dados/dados-abertos |
+| IBGE · Estimativas de população 2025 | Denominador da densidade | https://www.ibge.gov.br/estatisticas/sociais/populacao/9103-estimativas-de-populacao.html |
+| IBGE · Censo 2022 (domicílios, situação urbana/rural, rendimento domiciliar per capita) | Domicílios urbanos, % rural, poder aquisitivo | SIDRA / portal do Censo 2022 (registrar no README o número de cada tabela usada) |
+| Ipea · geobr | Malha municipal para o mapa | https://github.com/ipeaGIT/geobr |
+
+Chave de junção entre todas as bases: **código IBGE do município (7 dígitos)**.
+
+Se um link mudar, procure o arquivo atual na página de dados abertos da fonte e atualize esta tabela.
+
+## Problemas conhecidos nos dados (tratar e documentar no README)
+
+- O campo de densidade da Anatel diz "por 100 domicílios", mas os números batem com "por 100 habitantes": **recalcular a densidade** com a população do IBGE.
+- Parte da série de densidade vem sem código IBGE: usar sempre o código dos arquivos de acessos.
+- "Outros" agrega centenas de provedores: tratar como grupo, nunca como um concorrente.
+- Acesso ≠ cobertura: os dados mostram contratos, não onde a rede chega.
+- O IBGE tem 5.571 municípios (Boa Esperança do Norte/MT criado em 2025); a Anatel pode ter 5.570. Checar a contagem.
+- O município é uma média: sede urbana e área rural se misturam.
+
+## Indicadores do MVP (até 2 por pilar)
+
+| Pilar | Indicador | Cálculo |
+|---|---|---|
+| Demanda | Domicílios urbanos | Censo 2022 |
+| Demanda | Domicílios sem banda larga | domicílios − acessos (piso em 0) |
+| Poder aquisitivo | Renda domiciliar per capita | Censo 2022 (não usar PIB per capita como renda) |
+| Concorrência | HHI | soma dos quadrados das participações (em %) por município, 0–10.000 |
+| Concorrência / saturação | Densidade | acessos ÷ população × 100 |
+| Apoio (Converter) | Participação da Vivo | acessos do grupo Telefônica ÷ acessos totais |
+| Apoio (ficha) | % via satélite | acessos de satélite ÷ acessos totais |
+| Apoio (ficha) | Crescimento 12 meses | variação de acessos com `LAG` |
+
+Alerta na ficha: **município urbano + % via satélite alta = possível demanda reprimida**.
+
+## Score
+
+- Cada indicador vira **percentil** (0–1) entre os municípios, para que outliers não distorçam.
+- O sentido de cada indicador depende do modo (ex.: participação da Vivo baixa ajuda em Expandir; participação existente mas baixa ajuda em Converter).
+- **Começar com pesos iguais entre os pilares.** Depois fazer **análise de sensibilidade**: comparar rankings com pesos diferentes usando correlação de Spearman e documentar o resultado.
+- Nada de caixa-preta no MVP: cada ponto do score precisa ser explicável.
+
+## Checagens de qualidade (src/checks.py)
+
+- Número de municípios na gold (≈ 5.570/5.571) e lista dos que não cruzaram entre bases
+- Código IBGE sem nulos e único na gold
+- Participações de mercado entre 0 e 1 e somando ~1 por município
+- Densidades plausíveis (sem negativos; investigar valores extremos)
+
+## Escopo
+
+**MVP (até 13/12/2026):** pipeline completa, indicadores, score com dois modos, app (mapa coroplético, filtro por UF, seletor de modo, pesos ajustáveis, ranking, ficha do município), README, deploy no Streamlit Community Cloud.
+
+**Fora do MVP:**
+- V2 (jan/2027): modelo de penetração esperada. Target: acessos por 100 habitantes. Features: renda, domicílios, % rural, densidade demográfica, região. **Nenhuma variável da Vivo nas features.** Espaço para crescer = previsto − real, explicado com SHAP. Clusters e fichas escritas por LLM.
+- V3: previsão de crescimento em 12 meses, cobertura 4G/5G, análise por setor censitário, perguntas em linguagem natural que viram SQL.
+
+## Ferramentas: subagentes e MCP
+
+Usar com moderação. O objetivo é apoiar o aprendizado, não substituí-lo.
+
+**Subagentes** (em `.claude/agents/`):
+
+- `data-profiler`: chamar quando uma base nova for baixada ou carregada pela primeira vez. Somente leitura; devolve um relatório curto de colunas, nulos, chaves e alertas.
+- `sql-reviewer`: chamar depois de criar ou alterar qualquer arquivo em `sql/`. Somente leitura; aponta problemas e explica o porquê, sem reescrever o arquivo. As correções são discutidas e feitas com o José na conversa principal.
+
+**MCP DuckDB** (`mcp-server-motherduck`, somente leitura por padrão): instalar depois que `data/radar.duckdb` existir, para o Claude consultar o banco diretamente ao explorar e validar dados. Quem escreve no banco é sempre o `src/build.py`.
+
+```
+claude mcp add duckdb --transport stdio -- uvx mcp-server-motherduck --db-path /caminho/absoluto/data/radar.duckdb
+```
+
+Não usar neste projeto: equipes de agentes, agentes em segundo plano ou vários agentes escrevendo código ao mesmo tempo.
+
+No final, o README deve ter uma seção "Como usei IA no projeto" descrevendo os subagentes, o MCP e o processo de revisão de cada linha.
+
+## Não fazer
+
+- Não commitar nada de `data/raw/` nem arquivos grandes.
+- Não coletar dados de sites de operadoras (scraping): termos de uso e manutenção.
+- Não usar dados pessoais: tudo é público e agregado por município (LGPD).
+- Não apresentar resultados ilustrativos como reais.
+
+## Comandos (atualizar conforme o projeto evolui)
+
+```
+python -m src.download          # baixa as bases para data/raw
+python -m src.build             # gera data/gold/municipios.parquet
+python -m src.checks            # roda as checagens de qualidade
+streamlit run app/streamlit_app.py
+```
