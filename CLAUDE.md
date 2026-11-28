@@ -31,7 +31,8 @@ O José está aprendendo e quer entender cada linha, não só ter código funcio
 
 ## Stack
 
-- Python 3.11+ (o cliente DuckDB 2.x exige 3.11 ou mais novo), `venv` + `requirements.txt`
+- Python 3.11+ (pandas 3.x e pyarrow 26 exigem 3.11 ou mais novo), `venv` + `requirements.txt`
+- DuckDB fixado em **1.5.6**: o MCP (`mcp-server-motherduck` 1.1.1) exige essa versão, e o banco precisa ser escrito e lido pela mesma versão
 - **DuckDB** (SQL) para ingestão, limpeza e indicadores; saída em **Parquet**
 - **pandas** só nas bordas (entrada do IBGE, saída para o app)
 - **Streamlit + Plotly** para o app; **geobr / geopandas** para a malha municipal

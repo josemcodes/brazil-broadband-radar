@@ -17,8 +17,9 @@ Regra: só entram números vistos em saídas reais; hipóteses e propostas ficam
 | **Fibra = `Meio de Acesso = 'Fibra'`** | `Meio de Acesso` é o meio físico; `Tecnologia = FTTH` aparece até com Rádio e Cabo Coaxial (seção 7). Em 2020 a Anatel passou a separar meio de acesso e tecnologia na coleta. | 28/11/2026 |
 | **Indicadores de banda larga só com `Tipo de Produto = 'INTERNET'`** | M2M (máquina a máquina), LINHA_DEDICADA (circuito corporativo) e OUTROS não são banda larga de domicílio; juntos são ~1,6% dos acessos. | 28/11/2026 |
 | **`TELEFONICA GLOBAL SOLUTIONS` fica fora da Vivo** | 2.169 acessos (0,03% do grupo); a própria Anatel a classifica em `OUTROS`. | 28/11/2026 |
+| **DuckDB fixado em 1.5.6 (voltando do 2.0.1)** | O MCP `mcp-server-motherduck` 1.1.1 exige `duckdb==1.5.6` e não lia o banco criado pelo 2.0.1. Voltamos o venv e o `requirements.txt` e recriamos o banco. Testado: o MCP conta 5.571 linhas em `clean_populacao`, e `python -m src.build` recria o banco com o MCP ligado (graças a `--ephemeral-connections`). Não atualizar o DuckDB sem conferir a versão que o MCP exige. | 28/11/2026 |
 
-As três últimas são **decisões nossas, pela evidência dos dados**: o glossário da Anatel (2019) não define essas colunas e o dicionário de dados atual não foi encontrado (seção 8). Documentar assim no README.
+As decisões sobre fibra, tipo de produto e `TELEFONICA GLOBAL SOLUTIONS` são **decisões nossas, pela evidência dos dados**: o glossário da Anatel (2019) não define essas colunas e o dicionário de dados atual não foi encontrado (seção 8). Documentar assim no README.
 
 **Propostas a confirmar** (ainda não decididas):
 

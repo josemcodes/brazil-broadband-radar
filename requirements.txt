@@ -1,5 +1,5 @@
 # Núcleo da pipeline (Etapa 0). Os demais pacotes entram quando cada etapa precisar.
-duckdb==2.0.1      # motor SQL: ingestão, limpeza e indicadores
+duckdb==1.5.6      # motor SQL; mesma versão do MCP (mcp-server-motherduck 1.1.1 exige duckdb==1.5.6)
 pandas==3.1.1      # bordas: entrada do IBGE e saída para o app
 pyarrow==26.0.1    # leitura e escrita de Parquet
 requests==2.34.2   # downloads da Anatel e do IBGE (Etapa 1)
