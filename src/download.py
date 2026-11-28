@@ -28,6 +28,24 @@ FONTES = [
         "Glossario.pdf",
         "https://www.anatel.gov.br/dadosabertos/PDA/Acessos/SCM/Glossario.pdf",
     ),
+    # IBGE: estimativa de população 2026 (mesmo ano dos acessos da Anatel).
+    (
+        "POP2026_20261029.xlsx",
+        "https://ftp.ibge.gov.br/Estimativas_de_Populacao/Estimativas_2026/POP2026_20261029.xlsx",
+    ),
+    # Censo 2022 via API do SIDRA. Cada /letra/valor da URL é um filtro:
+    # t = tabela, n6 = municípios, v = variáveis, p = período, cN = classificação N.
+    # Tabela 9922: domicílios (v381) e moradores (v382), por situação Total/Urbana/Rural (c1).
+    (
+        "censo2022_t9922_domicilios_situacao.json",
+        "https://apisidra.ibge.gov.br/values/t/9922/n6/all/v/381,382/p/2022/c1/all",
+    ),
+    # Tabela 10295: renda domiciliar per capita média (v13431) e mediana (v13534),
+    # só a categoria Total de sexo (c2), cor ou raça (c86) e grupo de idade (c58).
+    (
+        "censo2022_t10295_renda_per_capita.json",
+        "https://apisidra.ibge.gov.br/values/t/10295/n6/all/v/13431,13534/p/2022/c2/6794/c86/95251/c58/95253",
+    ),
 ]
 
 
@@ -59,9 +77,12 @@ def baixar(url: str, destino: Path) -> None:
                 arquivo.write(pedaco)
                 baixado += len(pedaco)
                 if total:
-                    print(f"  {baixado / total:6.1%}  {formatar_tamanho(baixado)} de {formatar_tamanho(total)}", end="\r")
+                    progresso = f"  {baixado / total:6.1%}  {formatar_tamanho(baixado)} de {formatar_tamanho(total)}"
                 else:
-                    print(f"  {formatar_tamanho(baixado)}", end="\r")
+                    progresso = f"  {formatar_tamanho(baixado)}"
+                # O \r volta ao início da linha, mas não apaga o texto anterior: o ljust
+                # completa com espaços para cobrir restos de uma linha mais longa.
+                print(progresso.ljust(50), end="\r")
 
     print()  # sai da linha de progresso
     temporario.replace(destino)
