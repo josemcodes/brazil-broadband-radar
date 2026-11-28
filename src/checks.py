@@ -106,17 +106,18 @@ CHECAGENS_CLEAN = [
         """,
     ),
     Checagem(
-        nome="clean_acessos: Vivo com acessos > 0 no mês de referência",
+        nome="acessos_mediana: Vivo com acessos INTERNET > 0 na janela de referência",
         porque="sem Vivo, o modo Converter e a participação da Vivo perdem o sentido",
-        # Parte de parametros com LEFT JOIN: se não houver nenhuma linha da Vivo,
-        # a consulta ainda devolve o mês, com acessos 0, e a checagem falha.
+        # Lê a mesma base dos indicadores (mediana, só INTERNET). Parte de parametros
+        # com LEFT JOIN: se não houver nenhuma linha da Vivo, a consulta ainda devolve
+        # o mês, com acessos 0, e a checagem falha.
         sql="""
-            SELECT p.mes_ref, coalesce(sum(a.acessos), 0) AS acessos_vivo
+            SELECT p.mes_ref, coalesce(sum(m.acessos), 0) AS acessos_vivo
             FROM parametros AS p
-            LEFT JOIN clean_acessos AS a
-                   ON a.mes = p.mes_ref AND a.is_vivo
+            LEFT JOIN acessos_mediana AS m
+                   ON m.periodo = 'ref' AND m.is_vivo
             GROUP BY p.mes_ref
-            HAVING coalesce(sum(a.acessos), 0) <= 0
+            HAVING coalesce(sum(m.acessos), 0) <= 0
         """,
     ),
     Checagem(
@@ -177,20 +178,81 @@ CHECAGENS_INDICADORES = [
         """,
     ),
     Checagem(
-        nome="parametros: mes_ref e mes_comp têm acessos INTERNET em clean_acessos",
-        porque="uma data errada (ex.: 2026-08-15) não dá erro: só zera os acessos em silêncio",
+        nome="parametros: os 6 meses das duas janelas têm acessos INTERNET em clean_acessos",
+        porque="uma data errada (ex.: 2026-08-15) ou um mês que falta não dá erro: só zera a mediana em silêncio",
+        # Cada janela tem 3 meses (centro - 1, centro, centro + 1). Se o mês seguinte
+        # ainda não existisse, a mediana viraria "o menor dos outros dois" sem aviso.
         sql="""
-            WITH meses AS (
-                SELECT mes_ref AS mes, 'mes_ref' AS papel FROM parametros
+            WITH centros AS (
+                SELECT 'ref' AS periodo, mes_ref AS centro FROM parametros
                 UNION ALL
-                SELECT mes_comp, 'mes_comp' FROM parametros
+                SELECT 'comp', mes_comp FROM parametros
+            ),
+            meses AS (
+                SELECT periodo, CAST(centro + INTERVAL (d) MONTH AS DATE) AS mes
+                FROM centros, (SELECT unnest([-1, 0, 1]) AS d)
             )
-            SELECT m.papel, m.mes, coalesce(sum(a.acessos), 0) AS acessos
+            SELECT m.periodo, m.mes, coalesce(sum(a.acessos), 0) AS acessos
             FROM meses AS m
             LEFT JOIN clean_acessos AS a
                    ON a.mes = m.mes AND a.tipo_produto = 'INTERNET'
-            GROUP BY m.papel, m.mes
+            GROUP BY m.periodo, m.mes
             HAVING coalesce(sum(a.acessos), 0) <= 0
+        """,
+    ),
+    Checagem(
+        nome="acessos_mediana: confere com uma mediana recalculada a partir de clean_acessos",
+        porque="é a base de todos os indicadores; um mês trocado ou uma combinação perdida mudaria tudo",
+        # Recalcula de outro jeito: monta a lista dos 3 meses, ordena e pega o do meio
+        # (list_sort(...)[2]), em vez da fórmula de greatest/least do 02. Depois compara
+        # as duas tabelas nos dois sentidos: sobra o que só existe em uma delas.
+        # EXCEPT ALL, e não EXCEPT: o EXCEPT simples trata as tabelas como conjuntos e
+        # esconderia uma linha duplicada; o ALL conta as repetições.
+        sql="""
+            WITH centros AS (
+                SELECT 'ref' AS periodo, mes_ref AS centro FROM parametros
+                UNION ALL
+                SELECT 'comp', mes_comp FROM parametros
+            ),
+            por_mes AS (
+                SELECT c.periodo, a.cod_ibge, a.cnpj, a.grupo_economico, a.is_vivo,
+                       a.tipo_pessoa, a.meio_acesso,
+                       datediff('month', c.centro, a.mes) AS d,   -- -1, 0 ou 1
+                       sum(a.acessos) AS acessos
+                FROM clean_acessos AS a
+                JOIN centros AS c
+                  ON abs(datediff('month', c.centro, a.mes)) <= 1
+                WHERE a.tipo_produto = 'INTERNET'
+                GROUP BY ALL
+            ),
+            recalculada AS (
+                SELECT periodo, cod_ibge, cnpj, grupo_economico, is_vivo, tipo_pessoa, meio_acesso,
+                       list_sort([
+                           coalesce(sum(acessos) FILTER (WHERE d = -1), 0),
+                           coalesce(sum(acessos) FILTER (WHERE d = 0), 0),
+                           coalesce(sum(acessos) FILTER (WHERE d = 1), 0)
+                       ])[2] AS acessos
+                FROM por_mes
+                GROUP BY ALL
+            ),
+            no_banco AS (
+                SELECT periodo, cod_ibge, cnpj, grupo_economico, is_vivo, tipo_pessoa, meio_acesso, acessos
+                FROM acessos_mediana
+            )
+            (SELECT 'só no banco' AS onde, * FROM (SELECT * FROM no_banco EXCEPT ALL SELECT * FROM recalculada))
+            UNION ALL
+            (SELECT 'só recalculada' AS onde, * FROM (SELECT * FROM recalculada EXCEPT ALL SELECT * FROM no_banco))
+        """,
+    ),
+    Checagem(
+        nome="acessos_mediana: uma linha por combinação (chave única)",
+        porque="uma combinação repetida somaria os acessos duas vezes em todos os indicadores",
+        sql="""
+            SELECT periodo, cod_ibge, cnpj, grupo_economico, is_vivo, tipo_pessoa, meio_acesso,
+                   count(*) AS linhas
+            FROM acessos_mediana
+            GROUP BY ALL
+            HAVING count(*) > 1
         """,
     ),
     checar_codigo_ibge("indicadores"),
@@ -207,21 +269,18 @@ CHECAGENS_INDICADORES = [
         """,
     ),
     Checagem(
-        nome="indicadores: soma dos acessos = soma INTERNET do mês de referência em clean_acessos",
-        porque="prova que nenhum join perdeu ou duplicou acessos",
+        nome="indicadores: soma dos acessos = soma da mediana da janela de referência",
+        porque="prova que nenhum join perdeu ou duplicou acessos entre acessos_mediana e indicadores",
         # IS DISTINCT FROM compara tratando NULL como valor: NULL vs 0 conta como
         # diferente. Com '<>', NULL <> 0 dá NULL, e a linha não apareceria.
         sql="""
             WITH esperado AS (
-                SELECT sum(a.acessos) AS acessos
-                FROM clean_acessos AS a
-                JOIN parametros AS p ON a.mes = p.mes_ref
-                WHERE a.tipo_produto = 'INTERNET'
+                SELECT sum(acessos) AS acessos FROM acessos_mediana WHERE periodo = 'ref'
             ),
             obtido AS (
                 SELECT sum(acessos) AS acessos FROM indicadores
             )
-            SELECT esperado.acessos AS em_clean_acessos, obtido.acessos AS em_indicadores
+            SELECT esperado.acessos AS em_acessos_mediana, obtido.acessos AS em_indicadores
             FROM esperado, obtido
             WHERE esperado.acessos IS DISTINCT FROM obtido.acessos
         """,
@@ -255,13 +314,16 @@ CHECAGENS_INDICADORES = [
         nome="indicadores: fatias de acessos <= total e densidade >= 0",
         porque="uma fatia maior que o total indica soma duplicada; densidade negativa é impossível",
         # Fibra e satélite são meios de acesso diferentes: somados, também cabem no total.
+        # A fibra da Vivo é parte da Vivo e parte da fibra: cabe nas duas.
         sql="""
-            SELECT cod_ibge, nome_municipio, acessos, acessos_pf, acessos_vivo,
+            SELECT cod_ibge, nome_municipio, acessos, acessos_pf, acessos_vivo, acessos_vivo_fibra,
                    acessos_fibra, acessos_satelite, densidade
             FROM indicadores
             WHERE acessos < 0
                OR acessos_pf > acessos
                OR acessos_vivo > acessos
+               OR acessos_vivo_fibra > acessos_vivo
+               OR acessos_vivo_fibra > acessos_fibra
                OR acessos_fibra + acessos_satelite > acessos
                OR densidade < 0
         """,
@@ -312,21 +374,21 @@ CHECAGENS_INDICADORES = [
         # aqui, com a MESMA definição de concorrente do 02_indicadores.sql (se uma mudar,
         # a outra tem que mudar junto). Honestidade: a soma = 1 é garantida pela própria
         # conta (cada parte ÷ total); o que esta checagem pega de fato são valores fora de 0-1.
+        # Lê da acessos_mediana (janela de referência), a mesma base do HHI.
         sql="""
             WITH concorrentes AS (
-                SELECT a.cod_ibge,
-                       CASE WHEN a.grupo_economico = 'OUTROS' THEN 'CNPJ ' || a.cnpj
-                            ELSE a.grupo_economico
+                SELECT cod_ibge,
+                       CASE WHEN grupo_economico = 'OUTROS' THEN 'CNPJ ' || cnpj
+                            ELSE grupo_economico
                        END AS concorrente,
-                       sum(a.acessos) AS acessos
-                FROM clean_acessos AS a
-                JOIN parametros AS p ON a.mes = p.mes_ref
-                WHERE a.tipo_produto = 'INTERNET'
+                       sum(acessos) AS acessos
+                FROM acessos_mediana
+                WHERE periodo = 'ref'
                 GROUP BY ALL
             ),
             participacoes AS (
                 SELECT cod_ibge,
-                       acessos / sum(acessos) OVER (PARTITION BY cod_ibge) AS part
+                       acessos / NULLIF(sum(acessos) OVER (PARTITION BY cod_ibge), 0) AS part
                 FROM concorrentes
             )
             SELECT cod_ibge, count(*) AS concorrentes, sum(part) AS soma,
@@ -337,14 +399,21 @@ CHECAGENS_INDICADORES = [
         """,
     ),
     Checagem(
-        nome="clean_acessos: cada CNPJ em um só grupo econômico no mês de referência",
-        porque="um CNPJ em dois grupos no mesmo mês seria contado como dois concorrentes no HHI",
+        nome="clean_acessos: cada CNPJ em um só grupo econômico em cada mês das duas janelas",
+        porque="um CNPJ em dois grupos no mesmo mês entraria nas duas medianas e seria contado duas vezes",
+        # Os 6 meses (3 de cada janela), um a um. Trocar de grupo de um mês para o outro
+        # é permitido (fusões); estar em dois grupos no MESMO mês, não.
         sql="""
-            SELECT a.cnpj, count(DISTINCT a.grupo_economico) AS grupos,
+            WITH centros AS (
+                SELECT mes_ref AS centro FROM parametros
+                UNION ALL
+                SELECT mes_comp FROM parametros
+            )
+            SELECT a.cnpj, a.mes, count(DISTINCT a.grupo_economico) AS grupos,
                    string_agg(DISTINCT a.grupo_economico, ' | ') AS quais
             FROM clean_acessos AS a
-            JOIN parametros AS p ON a.mes = p.mes_ref
-            GROUP BY a.cnpj
+            JOIN centros AS c ON abs(datediff('month', c.centro, a.mes)) <= 1
+            GROUP BY a.cnpj, a.mes
             HAVING count(DISTINCT a.grupo_economico) > 1
         """,
     ),
@@ -361,9 +430,159 @@ CHECAGENS_INDICADORES = [
 
 
 # -----------------------------------------------------------------------------
+# Tabela score e arquivo gold (03_score.sql). Origem: revisão do sql-reviewer.
+# -----------------------------------------------------------------------------
+
+# Mesmo corte da CTE regras do 03_score.sql: se um mudar, o outro muda junto.
+MIN_VIVO_FIBRA_CONVERTER = 100
+GOLD_PARQUET = "data/gold/municipios.parquet"
+
+CHECAGENS_SCORE = [
+    checar_codigo_ibge("score"),
+    Checagem(
+        nome="score: um município para cada município da população 2026",
+        porque="um join errado no 03 perderia ou duplicaria linhas",
+        sql="""
+            SELECT *
+            FROM (
+                SELECT (SELECT count(*) FROM score)           AS em_score,
+                       (SELECT count(*) FROM clean_populacao) AS em_populacao
+            )
+            WHERE em_score <> em_populacao
+        """,
+    ),
+    Checagem(
+        nome="score: modo coerente com a regra (fibra da Vivo) e 'Sem dados' só na exceção conhecida",
+        porque="um município no modo errado é comparado com os municípios errados",
+        sql=f"""
+            SELECT cod_ibge, nome_municipio, modo, acessos_vivo_fibra
+            FROM score
+            WHERE modo IS NULL
+               OR modo NOT IN ('Expandir', 'Converter', 'Sem dados')
+               OR (modo = 'Sem dados') <> (cod_ibge IN ({MUNICIPIOS_SEM_CENSO}))
+               OR (modo <> 'Sem dados'
+                   AND (modo = 'Converter') <> (acessos_vivo_fibra >= {MIN_VIVO_FIBRA_CONVERTER}))
+        """,
+    ),
+    Checagem(
+        nome="score: nenhuma entrada do ranking é NULL",
+        porque="o PERCENT_RANK não devolve NULL para entrada NULL: ele daria percentil alto a ela",
+        sql="""
+            SELECT cod_ibge, nome_municipio, modo, domicilios_urbanos, densidade, renda_pc_media, hhi, part_vivo
+            FROM score
+            WHERE modo <> 'Sem dados'
+              AND (domicilios_urbanos IS NULL OR densidade IS NULL OR renda_pc_media IS NULL
+                   OR hhi IS NULL OR (modo = 'Converter' AND part_vivo IS NULL))
+        """,
+    ),
+    Checagem(
+        nome="score: percentis entre 0 e 1, NULL só onde devem ser",
+        porque="o score é a média dos percentis; um percentil fora de 0-1 ou faltando muda a nota",
+        sql="""
+            SELECT cod_ibge, nome_municipio, modo, p_demanda, p_saturacao, p_renda,
+                   p_concorrencia, p_espaco_conversao
+            FROM score
+            WHERE (p_demanda IS NULL OR p_saturacao IS NULL OR p_renda IS NULL OR p_concorrencia IS NULL)
+                  <> (modo = 'Sem dados')
+               OR (p_espaco_conversao IS NULL) <> (modo <> 'Converter')
+               OR p_demanda NOT BETWEEN 0 AND 1 OR p_saturacao NOT BETWEEN 0 AND 1
+               OR p_renda NOT BETWEEN 0 AND 1 OR p_concorrencia NOT BETWEEN 0 AND 1
+               OR p_espaco_conversao NOT BETWEEN 0 AND 1
+        """,
+    ),
+    Checagem(
+        nome="score: sentido de cada percentil (teste de correlação, por modo)",
+        porque="um DESC trocado inverte o pilar (ex.: densidade alta viraria 'melhor') sem erro nenhum",
+        # Pilar "maior é melhor" -> correlação positiva com o indicador;
+        # "menor é melhor" -> negativa. Devolve o modo e o pilar com sinal errado.
+        sql="""
+            WITH c AS (
+                SELECT modo,
+                       corr(p_demanda, domicilios_urbanos)  AS demanda,
+                       corr(p_renda, renda_pc_media)        AS renda,
+                       corr(p_saturacao, densidade)         AS saturacao,
+                       corr(p_concorrencia, hhi)            AS concorrencia,
+                       corr(p_espaco_conversao, part_vivo)  AS conversao
+                FROM score
+                WHERE modo <> 'Sem dados'
+                GROUP BY modo
+            )
+            SELECT modo, demanda, renda, saturacao, concorrencia, conversao
+            FROM c
+            WHERE NOT (demanda > 0 AND renda > 0 AND saturacao < 0 AND concorrencia < 0)
+               OR (modo = 'Converter' AND NOT conversao < 0)
+        """,
+    ),
+    Checagem(
+        nome="score: entre 0 e 100 e igual à média recalculada dos percentis",
+        porque="o app repete esta fórmula com outros pesos; se ela divergir aqui, diverge lá",
+        sql="""
+            SELECT cod_ibge, nome_municipio, modo, score
+            FROM score
+            WHERE (score IS NULL) <> (modo = 'Sem dados')
+               OR score NOT BETWEEN 0 AND 100
+               OR abs(score - 100 * CASE modo
+                       WHEN 'Expandir'  THEN (p_demanda + p_saturacao + p_renda + p_concorrencia) / 4
+                       WHEN 'Converter' THEN (p_demanda + p_saturacao + p_renda + p_concorrencia
+                                              + p_espaco_conversao) / 5
+                  END) > 1e-9
+        """,
+    ),
+    Checagem(
+        nome="score: posição de 1 a N em cada modo, e cada modo com mais de 1 município",
+        porque="com 1 município só, o PERCENT_RANK daria 0 a ele; posições fora de 1..N indicam erro no RANK",
+        sql="""
+            SELECT modo, count(*) AS municipios, min(posicao_no_modo) AS primeira,
+                   max(posicao_no_modo) AS ultima, count(posicao_no_modo) AS com_posicao
+            FROM score
+            GROUP BY modo
+            HAVING (modo <> 'Sem dados' AND (count(*) < 2 OR min(posicao_no_modo) <> 1
+                                             OR max(posicao_no_modo) > count(*)
+                                             OR count(posicao_no_modo) <> count(*)))
+                OR (modo = 'Sem dados' AND count(posicao_no_modo) > 0)
+        """,
+    ),
+    Checagem(
+        nome="score: alertas nunca NULL",
+        porque="um NULL quebraria um filtro simples no app (df[df['alerta_...']])",
+        sql="""
+            SELECT cod_ibge, nome_municipio, alerta_sub_declaracao, alerta_satelite_urbano, alerta_queda_12m
+            FROM score
+            WHERE alerta_sub_declaracao IS NULL OR alerta_satelite_urbano IS NULL OR alerta_queda_12m IS NULL
+        """,
+    ),
+    Checagem(
+        nome="gold: o Parquet tem exatamente as mesmas linhas da tabela score",
+        porque="é o arquivo que o app lê; pega um Parquet desatualizado ou parcial",
+        # EXCEPT ALL nos dois sentidos: sobra o que está só em um dos lados, contando
+        # repetições (uma linha duplicada no Parquet também aparece).
+        sql=f"""
+            (SELECT 'só no Parquet' AS onde, cod_ibge, nome_municipio, score
+             FROM (SELECT * FROM read_parquet('{GOLD_PARQUET}') EXCEPT ALL SELECT * FROM score))
+            UNION ALL
+            (SELECT 'só na tabela score' AS onde, cod_ibge, nome_municipio, score
+             FROM (SELECT * FROM score EXCEPT ALL SELECT * FROM read_parquet('{GOLD_PARQUET}')))
+        """,
+    ),
+    Checagem(
+        nome="gold: cod_ibge continua texto e mes_ref é o de parametros",
+        porque="código numérico perde o zero à esquerda; mes_ref errado engana quem abre o arquivo",
+        sql=f"""
+            SELECT typeof(g.cod_ibge) AS tipo_cod_ibge, g.mes_ref, p.mes_ref AS mes_ref_parametros
+            FROM read_parquet('{GOLD_PARQUET}') AS g
+            CROSS JOIN parametros AS p
+            WHERE typeof(g.cod_ibge) <> 'VARCHAR' OR g.mes_ref IS DISTINCT FROM p.mes_ref
+            LIMIT 5
+        """,
+    ),
+]
+
+
+# -----------------------------------------------------------------------------
 # Relatório de investigação: NÃO faz o programa falhar. Lista casos conhecidos
-# e aceitos que precisam ser olhados (docs/notas_dados.md, alertas 1 e 9), e os
-# municípios que não cruzaram entre as bases (pedido do CLAUDE.md).
+# e aceitos que precisam ser olhados (docs/notas_dados.md, alertas da seção 7),
+# os municípios que não cruzaram entre as bases (pedido do CLAUDE.md) e o topo
+# de cada modo com os alertas.
 # -----------------------------------------------------------------------------
 
 
@@ -379,25 +598,29 @@ class Relatorio:
 RELATORIOS = [
     Relatorio(
         nome="Municípios que não cruzaram entre as bases",
-        como_ler="esperado: só Boa Esperança do Norte (5101837), sem Censo e sem Anatel em mes_comp",
+        como_ler=(
+            "esperado: só Boa Esperança do Norte (5101837), sem Censo e sem Anatel na janela "
+            "de comparação; 'falta' na Anatel = soma das medianas da janela igual a 0"
+        ),
         # concat_ws junta os textos com ', ' e pula os NULL: só sobram as bases que faltam.
+        # A Anatel é lida da acessos_mediana (a janela inteira, como nos indicadores).
         # Segunda parte: códigos que a Anatel tem e a população 2026 não (NOT EXISTS).
         sql="""
             WITH ref AS (
-                SELECT DISTINCT a.cod_ibge FROM clean_acessos AS a
-                JOIN parametros AS p ON a.mes = p.mes_ref WHERE a.tipo_produto = 'INTERNET'
+                SELECT cod_ibge FROM acessos_mediana
+                WHERE periodo = 'ref' GROUP BY cod_ibge HAVING sum(acessos) > 0
             ),
             comp AS (
-                SELECT DISTINCT a.cod_ibge FROM clean_acessos AS a
-                JOIN parametros AS p ON a.mes = p.mes_comp WHERE a.tipo_produto = 'INTERNET'
+                SELECT cod_ibge FROM acessos_mediana
+                WHERE periodo = 'comp' GROUP BY cod_ibge HAVING sum(acessos) > 0
             ),
             faltas AS (
                 SELECT pop.cod_ibge, pop.nome_municipio, pop.uf,
                        concat_ws(', ',
                            CASE WHEN d.cod_ibge IS NULL THEN 'Censo domicílios' END,
                            CASE WHEN r.cod_ibge IS NULL THEN 'Censo renda' END,
-                           CASE WHEN ref.cod_ibge IS NULL THEN 'Anatel mes_ref' END,
-                           CASE WHEN comp.cod_ibge IS NULL THEN 'Anatel mes_comp' END
+                           CASE WHEN ref.cod_ibge IS NULL THEN 'Anatel janela ref' END,
+                           CASE WHEN comp.cod_ibge IS NULL THEN 'Anatel janela comp' END
                        ) AS falta_em
                 FROM clean_populacao AS pop
                 LEFT JOIN clean_censo_domicilios AS d USING (cod_ibge)
@@ -415,80 +638,82 @@ RELATORIOS = [
         """,
     ),
     Relatorio(
-        nome="Densidades mais altas (alerta 1: picos de um mês só)",
+        nome="Densidades mais altas e mais baixas (alertas 1, 9 e 11)",
         como_ler=(
-            "excesso_pico = acessos que passam do maior vizinho (mês anterior ou seguinte), "
-            "somados nos CNPJs com mes_ref > 3x esse vizinho; densidade_sem_pico tira esse excesso"
+            "mes_anterior/mes_centro/mes_seguinte = soma de cada mês da janela; acessos = soma das "
+            "medianas. Se mes_centro destoa e acessos não, a mediana tratou um pico ou vale. "
+            "Valor baixo e estável nos 3 meses sugere sub-declaração."
         ),
-        # Pico = CNPJ x município com mes_ref acima de 3x o maior entre o mês anterior e
-        # o seguinte, e com os DOIS vizinhos enviados. Exigir os vizinhos evita confundir
-        # pico com o atraso de envio de setembro (CNPJ sem setembro não é pico).
         sql="""
-            WITH p AS (
-                SELECT mes_ref,
-                       CAST(mes_ref - INTERVAL 1 MONTH AS DATE) AS mes_ant,
-                       CAST(mes_ref + INTERVAL 1 MONTH AS DATE) AS mes_seg
-                FROM parametros
-            ),
-            por_cnpj AS (
-                SELECT a.cod_ibge, a.cnpj,
-                       sum(a.acessos) FILTER (WHERE a.mes = p.mes_ant) AS ant,
-                       sum(a.acessos) FILTER (WHERE a.mes = p.mes_ref) AS ref,
-                       sum(a.acessos) FILTER (WHERE a.mes = p.mes_seg) AS seg
-                FROM clean_acessos AS a
-                CROSS JOIN p
-                WHERE a.tipo_produto = 'INTERNET'
-                  AND a.mes IN (p.mes_ant, p.mes_ref, p.mes_seg)
-                GROUP BY a.cod_ibge, a.cnpj
-            ),
-            picos AS (
-                SELECT cod_ibge, sum(ref - greatest(ant, seg)) AS excesso_pico
-                FROM por_cnpj
-                WHERE ant IS NOT NULL AND seg IS NOT NULL
-                  AND ref > 3 * greatest(ant, seg)
+            WITH meses AS (
+                SELECT cod_ibge,
+                       sum(m_anterior) AS mes_anterior,
+                       sum(m_centro)   AS mes_centro,
+                       sum(m_seguinte) AS mes_seguinte
+                FROM acessos_mediana
+                WHERE periodo = 'ref'
                 GROUP BY cod_ibge
+            ),
+            ordenado AS (
+                SELECT i.cod_ibge, i.nome_municipio, i.uf, i.populacao_2026,
+                       m.mes_anterior, m.mes_centro, m.mes_seguinte, i.acessos,
+                       round(i.densidade, 2) AS densidade, i.acessos_pf,
+                       row_number() OVER (ORDER BY i.densidade DESC) AS pos_alta,
+                       row_number() OVER (ORDER BY i.densidade)      AS pos_baixa
+                FROM indicadores AS i
+                LEFT JOIN meses AS m USING (cod_ibge)
             )
-            SELECT i.cod_ibge, i.nome_municipio, i.uf, i.populacao_2026, i.acessos,
-                   round(i.densidade, 1) AS densidade,
-                   coalesce(pc.excesso_pico, 0) AS excesso_pico,
-                   round(100.0 * (i.acessos - coalesce(pc.excesso_pico, 0))
-                         / i.populacao_2026, 1) AS densidade_sem_pico
-            FROM indicadores AS i
-            LEFT JOIN picos AS pc USING (cod_ibge)
-            ORDER BY i.densidade DESC
-            LIMIT 15
+            SELECT CASE WHEN pos_alta <= 10 THEN 'alta' ELSE 'baixa' END AS ponta,
+                   cod_ibge, nome_municipio, uf, populacao_2026,
+                   mes_anterior, mes_centro, mes_seguinte, acessos, densidade, acessos_pf
+            FROM ordenado
+            WHERE pos_alta <= 10 OR pos_baixa <= 10
+            ORDER BY densidade DESC
         """,
     ),
     Relatorio(
-        nome="Densidades mais baixas e municípios sem acessos de Pessoa Física (alerta 9)",
+        nome="Top 10 de cada modo, com os alertas",
         como_ler=(
-            "compare os meses vizinhos: valor baixo e estável sugere sub-declaração; "
-            "queda brusca em mes_ref (vs. mes_ant) sugere um provedor que não enviou o mês"
+            "sub = possível sub-declaração; queda = acessos caíram > 30% em 12 meses (conferir antes "
+            "de acreditar na oportunidade); sat = satélite em município urbano (possível demanda reprimida)"
         ),
         sql="""
-            WITH p AS (
-                SELECT CAST(mes_ref - INTERVAL 1 MONTH AS DATE) AS mes_ant,
-                       CAST(mes_ref + INTERVAL 1 MONTH AS DATE) AS mes_seg
-                FROM parametros
-            ),
-            vizinhos AS (
-                SELECT a.cod_ibge,
-                       sum(a.acessos) FILTER (WHERE a.mes = p.mes_ant) AS acessos_mes_ant,
-                       sum(a.acessos) FILTER (WHERE a.mes = p.mes_seg) AS acessos_mes_seg
-                FROM clean_acessos AS a
-                CROSS JOIN p
-                WHERE a.tipo_produto = 'INTERNET'
-                  AND a.mes IN (p.mes_ant, p.mes_seg)
-                GROUP BY a.cod_ibge
-            )
-            SELECT i.cod_ibge, i.nome_municipio, i.uf, i.populacao_2026,
-                   round(i.densidade, 2) AS densidade,
-                   i.acessos_12m_antes, v.acessos_mes_ant, i.acessos AS acessos_mes_ref,
-                   v.acessos_mes_seg, i.acessos_pf, i.n_prestadoras
-            FROM indicadores AS i
-            LEFT JOIN vizinhos AS v USING (cod_ibge)
-            ORDER BY (i.acessos_pf = 0) DESC, i.densidade   -- sem PF primeiro, depois as menores
-            LIMIT 15
+            SELECT modo, posicao_no_modo AS pos, nome_municipio, uf, round(score, 1) AS score,
+                   round(100 * crescimento_12m) AS cresc_pct,
+                   alerta_sub_declaracao AS sub, alerta_queda_12m AS queda, alerta_satelite_urbano AS sat
+            FROM score
+            WHERE modo <> 'Sem dados' AND posicao_no_modo <= 10
+            ORDER BY modo DESC, posicao_no_modo
+        """,
+    ),
+    Relatorio(
+        nome="Alertas de risco no topo de cada modo",
+        como_ler="quantos dos 20 e dos 100 primeiros têm alerta de sub-declaração ou de queda em 12 meses",
+        sql="""
+            SELECT modo,
+                   count(*) FILTER (WHERE posicao_no_modo <= 20 AND alerta_sub_declaracao) AS sub_top20,
+                   count(*) FILTER (WHERE posicao_no_modo <= 20 AND alerta_queda_12m)      AS queda_top20,
+                   count(*) FILTER (WHERE posicao_no_modo <= 100 AND alerta_sub_declaracao) AS sub_top100,
+                   count(*) FILTER (WHERE posicao_no_modo <= 100 AND alerta_queda_12m)      AS queda_top100
+            FROM score
+            WHERE modo <> 'Sem dados'
+            GROUP BY modo
+            ORDER BY modo DESC
+        """,
+    ),
+    Relatorio(
+        nome="Expandir: municípios com maior participação da Vivo",
+        como_ler=(
+            "a Vivo tem acessos aqui, mas menos de 100 de fibra (quase sempre cabo metálico legado); "
+            "o Expandir não mede presença da Vivo, então eles concorrem como os outros"
+        ),
+        sql="""
+            SELECT nome_municipio, uf, posicao_no_modo AS pos, round(100 * part_vivo, 1) AS pct_vivo,
+                   acessos_vivo, acessos_vivo_fibra
+            FROM score
+            WHERE modo = 'Expandir'
+            ORDER BY part_vivo DESC
+            LIMIT 10
         """,
     ),
 ]
@@ -503,8 +728,17 @@ def rodar_checagens(con: duckdb.DuckDBPyConnection, checagens: list[Checagem]) -
     """Roda cada checagem, mostra o resultado e devolve quantas falharam."""
     falhas = 0
     for c in checagens:
-        cursor = con.execute(c.sql)
-        linhas = cursor.fetchall()
+        # Uma checagem que nem consegue rodar (ex.: Parquet que não existe) conta como
+        # falha, com a mensagem do DuckDB, e as outras continuam rodando.
+        try:
+            cursor = con.execute(c.sql)
+            linhas = cursor.fetchall()
+        except duckdb.Error as erro:
+            falhas += 1
+            print(f"[FALHA] {c.nome}")
+            print(f"        Por que importa: {c.porque}")
+            print(f"        A consulta não rodou: {erro}")
+            continue
         if not linhas:
             print(f"[ok]    {c.nome}")
             continue
@@ -556,7 +790,10 @@ def main() -> None:
         print()
         print("== Tabela indicadores ==")
         falhas += rodar_checagens(con, CHECAGENS_INDICADORES)
-        total = len(CHECAGENS_CLEAN) + len(CHECAGENS_INDICADORES)
+        print()
+        print("== Tabela score e arquivo gold ==")
+        falhas += rodar_checagens(con, CHECAGENS_SCORE)
+        total = len(CHECAGENS_CLEAN) + len(CHECAGENS_INDICADORES) + len(CHECAGENS_SCORE)
 
         print()
         print("== Relatório de investigação (só informa; não conta como falha) ==")

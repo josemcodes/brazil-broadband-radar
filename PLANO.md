@@ -70,8 +70,8 @@ Regra geral: uma etapa por vez, um arquivo por vez, commit ao fim de cada etapa.
 ## Semana 2 (7/12 a 13/12): score, app e entrega
 
 ### Etapa 6: Score (2–3 h)
-- [ ] `sql/03_score.sql`: indicadores em percentil (`PERCENT_RANK`), pesos iguais entre os pilares, um score para cada modo (Expandir e Converter), alerta "urbano + muito satélite"
-- [ ] Exportar `data/gold/municipios.parquet`
+- [x] `sql/03_score.sql`: indicadores em percentil (`PERCENT_RANK`), pesos iguais entre os pilares, um score para cada modo (Expandir e Converter), alerta "urbano + muito satélite"
+- [x] Exportar `data/gold/municipios.parquet`
 - [ ] Se sobrar tempo: análise de sensibilidade (Spearman entre rankings com pesos diferentes); se não, fica para janeiro
 
 **Pronto quando:** o top 20 de cada modo existe e você consegue explicar por que o 1º colocado está lá.

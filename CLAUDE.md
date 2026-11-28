@@ -12,8 +12,10 @@ Contexto: a fibra da Vivo alcança 32,4 mi de casas e tem 8,4 mi de clientes (ta
 
 O app tem **dois modos de decisão**, porque a presença da Vivo e a concorrência pesam de formas opostas em cada um:
 
-- **Expandir:** espaço para crescer, pouca presença da Vivo, mercado pouco dominado.
-- **Converter:** a Vivo já tem clientes no município (sinal de rede), mas a participação ainda é baixa.
+- **Expandir:** espaço para crescer, pouca presença da Vivo, mercado pouco dominado. São os municípios onde a Vivo **não tem rede de fibra** (mesmo que tenha algum cabo metálico legado).
+- **Converter:** a Vivo já tem **rede de fibra** no município (>= 100 acessos de fibra da Vivo: 456 municípios), mas a participação ainda é baixa.
+
+Cada município cai em um modo só (ou em "Sem dados", se faltar algum indicador do score).
 
 O passo a passo do MVP está em `PLANO.md`. Trabalhe sempre na etapa que o José indicar e, ao concluir uma etapa, lembre-o de marcar os itens e fazer o commit.
 
@@ -52,7 +54,8 @@ radar-conectividade/
 ├── src/
 │   ├── download.py   # baixa as bases para data/raw
 │   ├── build.py      # roda os SQLs no DuckDB e gera data/gold
-│   └── checks.py     # checagens de qualidade
+│   ├── checks.py     # checagens de qualidade
+│   └── sensibilidade.py  # análise de sensibilidade do score (só lê o gold)
 ├── app/
 │   └── streamlit_app.py
 ├── README.md         # em inglês, com resumo em português
@@ -83,7 +86,7 @@ Se um link mudar, procure o arquivo atual na página de dados abertos da fonte e
 - "OUTROS" é um valor de `Grupo Econômico` que reúne ~12 mil CNPJs (40% dos acessos), **inclusive a Starlink**: nunca tratá-lo como um concorrente único. Cada linha mantém o CNPJ real, que é a chave confiável. No HHI, a proposta é usar o CNPJ como concorrente dentro de "OUTROS" (decidir na Etapa 4).
 - Acesso ≠ cobertura: os dados mostram contratos, não onde a rede chega.
 - Boa Esperança do Norte/MT (5101837, criado em 2025) está na população 2026 e na Anatel 2026 (5.571 municípios nas duas, 100% de cruzamento), mas **não existe no Censo 2022 nem na Anatel 2025**: fica sem domicílios, renda e crescimento.
-- O último mês publicado pela Anatel costuma estar **incompleto** (provedores pequenos enviam com atraso). Usar o mês de referência registrado em `docs/notas_dados.md` (agosto/2026), não automaticamente o último disponível.
+- O último mês publicado pela Anatel costuma estar **incompleto** (provedores pequenos enviam com atraso), e meses isolados têm picos e vales de envio. Os acessos são a **mediana de 3 meses** por provedor e município, em torno do mês de referência registrado em `docs/notas_dados.md` (janela jul–set/2026, centro agosto; mês não enviado = 0), não automaticamente o último mês disponível.
 - O município é uma média: sede urbana e área rural se misturam.
 
 ## Indicadores do MVP (um por pilar)
@@ -105,11 +108,15 @@ Alertas na ficha:
 
 - **Município urbano + % via satélite alta = possível demanda reprimida.**
 - **Densidade muito baixa = possível sub-declaração** (provedores que não declaram à Anatel; o município pode subir no Expandir pelo motivo errado).
+- **Queda forte em 12 meses = conferir antes de acreditar na oportunidade** (provedor que fechou ou que parou de declarar; a densidade cai e o município sobe no score).
+
+Os alertas marcam, não excluem; os cortes ficam na CTE `regras` do `sql/03_score.sql`.
 
 ## Score
 
-- Cada indicador vira **percentil** (0–1) entre os municípios, para que outliers não distorçam.
-- O sentido de cada indicador depende do modo (ex.: participação da Vivo baixa ajuda em Expandir; participação existente mas baixa ajuda em Converter).
+- Cada indicador vira **percentil** (0–1) **dentro do seu modo**, para que outliers não distorçam e para que o Converter (cidades maiores) não seja comparado com o Expandir. O score de um modo não é comparável com o do outro.
+- Sentido: mais domicílios urbanos, menos densidade, mais renda e HHI menor são melhores nos dois modos. No Converter entra um quinto pilar, o **espaço de conversão** (participação da Vivo menor é melhor). A presença da Vivo pesa de forma oposta nos dois modos porque define quem está em cada um.
+- Score = média dos percentis × 100.
 - **Começar com pesos iguais entre os pilares.** Depois fazer **análise de sensibilidade**: comparar rankings com pesos diferentes usando correlação de Spearman e documentar o resultado.
 - Nada de caixa-preta no MVP: cada ponto do score precisa ser explicável.
 
@@ -160,5 +167,6 @@ No final, o README deve ter uma seção "Como usei IA no projeto" descrevendo os
 python -m src.download          # baixa as bases para data/raw
 python -m src.build             # gera data/gold/municipios.parquet
 python -m src.checks            # roda as checagens de qualidade
+python -m src.sensibilidade     # análise de sensibilidade do score e explicação do 1º colocado
 streamlit run app/streamlit_app.py
 ```

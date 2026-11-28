@@ -16,6 +16,8 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 DB_PATH = ROOT / "data" / "radar.duckdb"
 SQL_DIR = ROOT / "sql"
+GOLD_DIR = ROOT / "data" / "gold"  # saída para o app (o 03_score.sql grava aqui)
+GOLD_PARQUET = GOLD_DIR / "municipios.parquet"
 POP_XLSX = ROOT / "data" / "raw" / "POP2026_20261029.xlsx"
 
 
@@ -70,11 +72,18 @@ def main() -> None:
     DB_PATH.unlink(missing_ok=True)
     DB_PATH.with_name(DB_PATH.name + ".wal").unlink(missing_ok=True)
 
+    # O COPY do 03_score.sql não cria pastas. exist_ok=True: se já existe, segue.
+    GOLD_DIR.mkdir(parents=True, exist_ok=True)
+    # Apaga o Parquet antigo junto com o banco: se algum SQL falhar antes do COPY,
+    # não sobra um arquivo velho com cara de novo (e ele iria para o Git).
+    GOLD_PARQUET.unlink(missing_ok=True)
+
     with duckdb.connect(str(DB_PATH)) as con:
         carregar_populacao(con)
         rodar_sql(con)
         mostrar_resumo(con)
     print(f"Pronto. Banco em {DB_PATH}")
+    print(f"       Gold em {GOLD_PARQUET}")
 
 
 if __name__ == "__main__":
