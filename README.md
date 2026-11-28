@@ -1,0 +1,278 @@
+# Radar de Conectividade
+
+**Estudo de caso, com dados públicos, sobre onde a banda larga fixa tem espaço para crescer nos municípios brasileiros.**
+
+Dados da Anatel (acessos de banda larga fixa), do IBGE (Censo 2022 e estimativas de população) e do Ipea (malha municipal). A operadora escolhida como referência para o estudo é a Vivo.
+
+App: *em breve* (o link entra aqui depois do deploy no Streamlit Community Cloud).
+
+> **Summary (English).** A case study built only on public data (Anatel broadband accesses, IBGE census and population estimates, and the Ipea municipal map) that ranks Brazil's 5,570 municipalities by how much room fixed broadband has to grow. Vivo was chosen as the reference operator, which defines two decision modes: **Expand** (municipalities where Vivo has no fiber network) and **Convert** (where Vivo already has fiber but a low market share). Each municipality gets a transparent 0–100 score built from four pillars (demand, saturation, purchasing power and competition), converted to percentiles within its mode, with adjustable weights in a Streamlit app. A sensitivity analysis shows the overall ranking is robust to the weight choices (Spearman 0.83–0.99), and data-quality alerts flag municipalities whose low broadband density may be a reporting artifact. Built with DuckDB, SQL, Python and Streamlit, with every step reproducible from raw data. This is an independent case study with public data, not affiliated with Vivo or Telefônica Brasil.
+
+---
+
+## O problema
+
+A pergunta do estudo é:
+
+> **Em quais municípios a banda larga fixa e a fibra têm mais espaço para crescer?**
+
+Para transformar essa pergunta numa decisão concreta, o estudo usa uma operadora como referência: **a Vivo**. A fibra da Vivo alcança 32,4 milhões de casas e tem 8,4 milhões de clientes, uma adesão de cerca de 26% (Telefônica Brasil, 3T26). Com essa referência, a pergunta ganha uma segunda parte: **onde uma operadora na situação da Vivo poderia agir?**
+
+A resposta muda conforme a presença da operadora de referência no município, por isso o projeto tem **dois modos de decisão**:
+
+| Modo | Municípios | Pergunta |
+|---|---|---|
+| **Expandir** | 5.114, onde a Vivo **não tem rede de fibra** | Onde vale a pena chegar? |
+| **Converter** | 456, onde a Vivo **já tem rede de fibra** (100 ou mais acessos de fibra) | Onde dá para ganhar mais clientes com a rede que já existe? |
+
+Um município (Boa Esperança do Norte/MT, criado em 2025) fica sem score, porque não existe no Censo 2022.
+
+Tudo é feito com **dados públicos e agregados por município**: nenhum dado pessoal e nenhuma coleta em sites de operadoras.
+
+---
+
+## O que o app faz
+
+<!-- Print do app: tela inicial com o ranking e o mapa (a incluir) -->
+
+- **Ranking** dos municípios do modo escolhido, com o score de 0 a 100 e os alertas de qualidade de cada um.
+- **Mapa** coroplético colorido pelo score, com filtro por UF.
+- **Pesos ajustáveis:** cada pilar tem um peso de 0 a 5 (com duas casas decimais). Com todos iguais, o score é o oficial; ao mudar, ranking e mapa se refazem na hora.
+- **Busca** em qualquer um dos 5.571 municípios. Se o município estiver no outro modo ou fora da UF filtrada, o app explica e leva até ele.
+- **Ficha do município:** os indicadores e **de onde vem cada ponto do score**, pilar por pilar, com a mediana do modo para comparar.
+- **Explicações no próprio app:** os modos, os pesos e as colunas do ranking têm um ícone "?" com o que cada um significa, e os alertas têm uma legenda.
+
+<!-- Print do app: ficha de um município com a decomposição do score (a incluir) -->
+
+---
+
+## Resultados
+
+Janela de dados: mediana de julho a setembro de 2026 (Anatel), Censo 2022 e estimativa de população de 2026 (IBGE).
+
+### Os 5 primeiros de cada modo (pesos iguais)
+
+| | Expandir | Score | | Converter | Score |
+|---|---|---|---|---|---|
+| 1º | São Luís de Montes Belos/GO ⚠️ | 90,7 | | Anápolis/GO | 80,4 |
+| 2º | Chapadão do Sul/MS | 88,8 | | Tubarão/SC ⚠️ | 80,3 |
+| 3º | Juína/MT | 86,3 | | Chapecó/SC | 77,9 |
+| 4º | Sapezal/MT 🛰️ | 85,7 | | Criciúma/SC | 76,9 |
+| 5º | Água Boa/MT | 85,7 | | Jaboatão dos Guararapes/PE | 76,7 |
+
+⚠️ queda de mais de 30% nos acessos em 12 meses (conferir antes de agir) · 🛰️ muito satélite em município urbano (possível demanda reprimida)
+
+- **Expandir:** cidades médias do agronegócio (MT, MS, GO e interior de SP), com renda alta, densidade baixa e mercado pulverizado.
+- **Converter:** cidades grandes e médias onde a Vivo tem fibra, mas pouca participação (Anápolis 7,0%, Tubarão 4,5%).
+
+### Por que o 1º colocado está lá
+
+O score é a soma de pontos por pilar, e cada ponto pode ser explicado. **Anápolis/GO, 1º do Converter (score 80,4):**
+
+| Pilar | Indicador | Anápolis | Mediana do Converter | Pontos |
+|---|---|---|---|---|
+| Demanda | Domicílios urbanos | 139.993 | 38.084 | 17,7 de 20 |
+| Saturação | Densidade (acessos/100 hab.) | 17,2 | 34,1 | 19,1 de 20 |
+| Poder aquisitivo | Renda per capita média | R$ 1.723 | R$ 1.734 | 9,8 de 20 |
+| Concorrência | HHI | 1.340 | 2.336 | 18,7 de 20 |
+| Espaço de conversão | Participação da Vivo | 7,0% | 12,3% | 15,2 de 20 |
+
+Mercado grande, rede da Vivo já instalada, pouca participação e nenhum concorrente dominante: o retrato do que o modo Converter procura. A renda é mediana, compensada pelos outros quatro pilares.
+
+**São Luís de Montes Belos/GO, 1º do Expandir (score 90,7)**, é bom em todos os pilares ao mesmo tempo (nenhum abaixo do percentil 0,83). Mas tem o alerta de queda (−73% em 12 meses): a densidade baixa, um dos motivos de estar no topo, pode ser um provedor que parou de declarar à Anatel. O app mostra esse alerta para que ninguém aja sem conferir.
+
+### O ranking depende dos pesos?
+
+Pouco. Uma análise de sensibilidade (`python -m src.sensibilidade`) comparou o ranking oficial com cenários de peso dobrado, sem um pilar e com a renda mediana no lugar da média:
+
+- A **ordem geral é robusta:** correlação de Spearman entre 0,83 e 0,99 em todos os cenários.
+- **Dobrar o peso de um pilar mexe pouco:** o 1º do Expandir continua em 1º em todos esses cenários.
+- **Tirar um pilar renova o topo:** o top 20 é a ponta de milhares de municípios, e quem chega lá é bom em todos os pilares ao mesmo tempo.
+- **Renda média ou mediana quase não importa** (Spearman de 0,994 e 0,983).
+
+Por isso o top 20 deve ser lido como uma **lista de candidatos fortes**, não como uma ordem exata, e o app deixa cada pessoa ajustar os pesos às suas prioridades.
+
+---
+
+## Método
+
+### Pipeline
+
+Arquitetura em camadas, refeita do zero com um comando por etapa:
+
+```
+dados brutos (Anatel, IBGE)  ->  clean (SQL)  ->  indicadores (SQL)  ->  score (SQL)  ->  data/gold/  ->  app
+     data/raw/                  01_clean.sql    02_indicadores.sql     03_score.sql    Parquet + GeoJSON
+```
+
+A limpeza, os indicadores e o score são **SQL no DuckDB**; o Python fica nas bordas (download, leitura da planilha do IBGE, malha do mapa e app). O app lê só os arquivos de `data/gold/`. Um script de checagens (`src/checks.py`, 38 regras) confere cada camada: chaves únicas, somas que batem com o total publicado pela Anatel, participações entre 0 e 1, o sentido de cada pilar do score e se o arquivo do app é idêntico à tabela do banco.
+
+### Acessos: mediana de 3 meses
+
+Os acessos de banda larga (só o produto `INTERNET`) vêm da Anatel por prestadora, município e mês. Um mês isolado traz ruído de envio: **picos** (um provedor que declara 10 vezes mais num mês só), **vales** (um provedor que não envia um mês) e o **último mês incompleto** (provedores pequenos enviam com atraso).
+
+Por isso, para cada prestadora em cada município, o projeto usa a **mediana de três meses** (julho, agosto e setembro de 2026), contando o mês não enviado como zero. A mediana fica com o "valor do meio" e descarta o mês fora do padrão. Medido: ela corrige 62 dos 66 vales e 51 dos 56 picos de agosto por município, e o total do Brasil quase não muda (57,8 milhões de acessos).
+
+### Os dois modos
+
+- **Converter:** municípios com **100 ou mais acessos de fibra da Vivo** (456). Fora das cidades com fibra, a Vivo aparece quase só com cabo metálico antigo (ADSL): em 1.072 municípios ela tem de 1 a 9 acessos. Usar "qualquer acesso da Vivo" poria esses municípios no Converter como as melhores oportunidades, sem rede de fibra para converter.
+- **Expandir:** todos os outros.
+
+### Indicadores: um por pilar
+
+| Pilar | Indicador | Melhor quando | Fonte |
+|---|---|---|---|
+| Demanda | Domicílios urbanos | maior | Censo 2022 |
+| Saturação | Densidade: acessos por 100 habitantes | menor | Anatel + população 2026 |
+| Poder aquisitivo | Renda domiciliar per capita média | maior | Censo 2022 |
+| Concorrência | HHI (0 a 10.000) | menor | Anatel |
+| Espaço de conversão (só Converter) | Participação da Vivo | menor | Anatel |
+
+Cada pilar mede uma coisa só, para que o tamanho do município e a falta de internet não pesem em dobro. Algumas escolhas, com o motivo:
+
+- **HHI por CNPJ dentro de "OUTROS".** A Anatel agrupa ~12 mil provedores independentes (inclusive a Starlink) num grupo econômico chamado "OUTROS". Contando-o como um concorrente só, quase todo município pareceria um monopólio (HHI mediano de 9.214); separando os CNPJs, a mediana é 4.165.
+- **Renda média, e não mediana.** As duas ordenam os municípios quase igual (correlação de 0,96), mas a mediana tem muitos empates (395 municípios com exatamente R$ 1.212, o salário mínimo de 2022), e empates achatam o percentil.
+- **Domicílios sem banda larga** (domicílios − acessos de pessoa física) aparece só na ficha, como "casas a conquistar": no score, ele repetiria o tamanho e a saturação.
+
+### Score
+
+1. Cada indicador vira **percentil** (de 0 a 1) **dentro do seu modo**, já no sentido em que 1 é a melhor oportunidade. O percentil põe reais, HHI e acessos por habitante na mesma escala e impede que valores extremos distorçam a nota. Dentro do modo porque a mediana de domicílios urbanos é 38.084 no Converter e 2.185 no Expandir.
+2. **Score = média dos percentis × 100**, com **pesos iguais** (25% por pilar no Expandir, 20% no Converter). No app, os pesos são ajustáveis.
+
+**Por que pesos iguais, e não um modelo para "aprender" os pesos:** um modelo precisaria de um gabarito do que é uma boa oportunidade (por exemplo, a adesão real da Vivo depois de levar fibra a cada município), e esse dado não é público. Sem gabarito, pesos iguais são a escolha mais transparente; a análise de sensibilidade mostra o quanto o ranking depende deles, e o app deixa cada pessoa escolher os seus.
+
+### Alertas
+
+Marcam, não excluem. Os cortes foram escolhidos pela distribuição dos dados (não vêm de uma fonte oficial) e ficam em um lugar só no código:
+
+| Alerta | Regra | Municípios | Leitura |
+|---|---|---|---|
+| ⚠️ Queda forte em 12 meses | acessos caíram mais de 30% | 256 | a densidade baixa pode ser um provedor que fechou ou parou de declarar |
+| ⚠️ Possível sub-declaração | menos de 1 acesso por 100 habitantes | 91 | provedores que não declaram à Anatel |
+| 🛰️ Satélite em área urbana | satélite em 20% ou mais dos acessos e menos de 30% de domicílios rurais | 234 | a rede fixa não chega bem: possível demanda reprimida (oportunidade) |
+
+---
+
+## Dados
+
+| Fonte | O que foi usado | Período |
+|---|---|---|
+| [Anatel: acessos de banda larga fixa](https://www.gov.br/anatel/pt-br/dados/dados-abertos) | Acessos por prestadora, município, meio de acesso (fibra, satélite...) e tipo de pessoa | 2025 e 2026 (janelas de jul a set) |
+| [IBGE: estimativas de população](https://www.ibge.gov.br/estatisticas/sociais/populacao/9103-estimativas-de-populacao.html) | População por município (denominador da densidade) | 2026 |
+| IBGE: Censo 2022 (API do SIDRA, tabelas 9922 e 10295) | Domicílios por situação urbana/rural e renda domiciliar per capita | 2022 |
+| [Ipea: geobr](https://github.com/ipeaGIT/geobr) | Malha municipal do mapa (simplificada) | 2025 |
+
+A chave entre todas as bases é o **código IBGE do município (7 dígitos)**. As bases cruzam em 100%: 5.571 municípios.
+
+---
+
+## Limitações
+
+- **Acesso não é cobertura.** Os dados mostram contratos de banda larga, não onde a rede chega.
+- **A densidade deste projeto é por 100 habitantes.** A densidade oficial da Anatel é por 100 domicílios: as duas não se comparam diretamente.
+- **Os dados são declarados pelas prestadoras.** Há provedores que não declaram (91 municípios com menos de 1 acesso por 100 habitantes) e quedas que podem ser falha de envio (256 municípios). Os dois casos fazem o município parecer uma oportunidade maior do que é, e por isso têm alerta.
+- **A mediana de 3 meses tem limites.** O último mês da janela (setembro de 2026) está incompleto, e para quem não o enviou a mediana vira o menor valor entre julho e agosto (0,33% dos acessos de 2026). Quedas que duram a janela inteira não são corrigidas.
+- **Anos diferentes.** Domicílios e renda são do Censo 2022; acessos e população, de 2026. "Domicílios sem banda larga" é uma aproximação: em 360 municípios os acessos já passam dos domicílios de 2022, e o indicador fica em zero.
+- **O município é uma média:** a sede urbana e a área rural se misturam.
+- **O score é compensatório:** um ponto forte compensa um fraco, e o modelo não trata combinações. Exemplo: um município saturado mas com mercado pulverizado é uma oportunidade de tomar clientes de provedores pequenos, não de conectar casas novas; a ficha mostra a diferença. Saturação e renda puxam em sentidos opostos (correlação de −0,6): cidades mais ricas são mais conectadas.
+- **Os pesos e os cortes dos alertas são escolhas**, testadas pela análise de sensibilidade, não verdades.
+- **A malha do mapa é simplificada** para caber no navegador: há pequenas frestas nas divisas, visíveis só com zoom.
+- **Boa Esperança do Norte/MT** (criado em 2025) fica sem score, por não existir no Censo 2022.
+
+---
+
+## Como rodar
+
+Requer Python 3.11 ou mais novo. Os arquivos que o app usa (`data/gold/`) já estão no repositório: para só abrir o app, bastam os passos 1 e 3.
+
+**1. Ambiente**
+
+```bash
+git clone <url-deste-repositório>
+cd radar-conectividade
+python -m venv .venv
+.venv\Scripts\activate          # Windows (no Linux/macOS: source .venv/bin/activate)
+pip install -r requirements.txt
+```
+
+**2. Refazer os dados do zero (opcional)**
+
+```bash
+python -m src.download          # baixa as bases para data/raw/ (o ZIP da Anatel tem ~1 GB)
+python -m src.build             # roda os SQL no DuckDB e gera data/gold/municipios.parquet
+python -m src.malha             # gera data/gold/malha_municipios.geojson (uma vez)
+python -m src.checks            # roda as 38 checagens de qualidade
+python -m src.sensibilidade     # análise de sensibilidade e explicação do 1º colocado
+```
+
+**3. App**
+
+```bash
+streamlit run app/streamlit_app.py
+```
+
+---
+
+## Como usei IA no projeto
+
+O projeto foi feito com o **Claude Code** (assistente de programação da Anthropic) como par de programação, com uma regra central, escrita no arquivo de instruções do projeto (`CLAUDE.md`): **eu precisava entender cada linha, não só ter código funcionando.** Na prática:
+
+- **Um arquivo por vez.** Antes de cada arquivo, a IA explicava o que ele faz e por quê; eu confirmava antes de seguir. Os arquivos maiores (SQL, checagens, app) foram escritos em partes, cada uma testada antes da próxima.
+- **Inspecionar antes de assumir e nunca inventar números.** Nenhum nome de coluna, separador ou resultado foi presumido: cada número deste README saiu de uma consulta ao banco, registrada em `docs/notas_dados.md`.
+- **As decisões foram minhas, com evidência.** As escolhas de método (HHI por CNPJ, renda média, mediana de 3 meses, regra dos modos, pesos iguais) foram apresentadas com os números que as sustentavam, e eu decidia. Testei o score com municípios que conheço (Itajubá, Maria da Fé e São Paulo), e o uso do app gerou mudanças: a busca escondia as cidades do modo Converter, os alertas eram pouco claros e o score, compensatório, precisava de explicação.
+
+**Dois subagentes, só de leitura** (configurados em `.claude/agents/`):
+
+- **`data-profiler`:** perfilou cada base nova antes de qualquer código depender dela (Anatel, IBGE, malha municipal). Na malha, por exemplo, ele mediu que o código do município vem como número decimal e que, depois de convertido para texto de 7 dígitos, os 5.571 municípios cruzam 100% com os dados do score.
+- **`sql-reviewer`:** revisou cada arquivo SQL depois de escrito. Ele aponta problemas e explica o porquê, sem reescrever; as correções eram discutidas e feitas comigo. Exemplos do que ele pegou: uma data de referência errada zeraria os indicadores em silêncio (virou uma checagem), um valor nulo receberia o melhor percentil do ranking, e o arquivo do app podia ficar desatualizado sem ninguém perceber.
+
+**MCP do DuckDB, só de leitura:** permitiu à IA consultar o banco diretamente para validar resultados (contagens, distribuições, casos extremos), sem poder alterá-lo. Quem escreve no banco é sempre o `src/build.py`.
+
+---
+
+## Próximos passos
+
+- **Modelo de penetração esperada (V2):** prever quanta internet um município deveria ter, dada a renda, os domicílios, o % rural e a região, sem nenhuma variável da Vivo, e usar "previsto − real" como espaço para crescer, explicado com SHAP. Avaliar a tabela 9936 do Censo 2022 (domicílios com internet) como referência independente para separar sub-declaração de falta real de internet.
+- **Experimentar um modelo para os pesos** e comparar com os pesos iguais e com o que o app mostra.
+- **Média geométrica** como cenário da análise de sensibilidade, para medir o efeito de penalizar municípios desequilibrados.
+- **Malha com topologia compartilhada**, sem frestas nas divisas.
+- **V3:** previsão de crescimento em 12 meses, cobertura 4G/5G, análise por setor censitário e perguntas em linguagem natural que viram SQL.
+
+---
+
+## Estrutura do repositório
+
+```
+radar-conectividade/
+├── app/streamlit_app.py      # o app
+├── sql/
+│   ├── 01_clean.sql          # limpeza das bases (camada clean)
+│   ├── 02_indicadores.sql    # mediana de 3 meses e indicadores por município
+│   └── 03_score.sql          # modos, percentis, score, alertas e exportação
+├── src/
+│   ├── download.py           # baixa as bases para data/raw/
+│   ├── build.py              # roda os SQL no DuckDB e gera data/gold/
+│   ├── malha.py              # malha municipal simplificada para o mapa
+│   ├── checks.py             # 38 checagens de qualidade
+│   └── sensibilidade.py      # análise de sensibilidade do score
+├── data/
+│   ├── raw/                  # dados brutos (fora do Git)
+│   └── gold/                 # municipios.parquet e malha_municipios.geojson
+├── docs/notas_dados.md       # caderno de bordo: o que foi verificado, decidido e medido
+├── requirements.txt
+└── CLAUDE.md                 # instruções do projeto para o assistente de IA
+```
+
+---
+
+## Autor
+
+**José Rezek**, estudante de Análise e Desenvolvimento de Sistemas, com foco em dados e IA aplicada.
+
+<!-- Links de contato (LinkedIn etc.) a incluir -->
+
+---
+
+## Aviso
+
+Este é um **estudo de caso independente, feito apenas com dados públicos** (Anatel, IBGE e Ipea), agregados por município. A Vivo foi escolhida como operadora de referência para dar um contexto de negócio às análises; o projeto **não tem vínculo com a Vivo nem com a Telefônica Brasil**, não usa dados internos de nenhuma empresa e não representa a posição ou a estratégia de nenhuma delas. Os resultados dependem das escolhas de método e das limitações descritas acima.

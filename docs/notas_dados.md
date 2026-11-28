@@ -267,7 +267,7 @@ Vindas das revisões do `sql/01_clean.sql` e do `sql/02_indicadores.sql` pelo su
 ## 11. Próximos passos
 
 1. Etapa 7: marcar no PLANO (e o item da análise de sensibilidade da Etapa 6, que ficou desmarcado) e fazer o commit.
-2. Etapa 8: README (em inglês, com resumo em português) e deploy no Streamlit Community Cloud. O README deve explicar as limitações registradas aqui: densidade por habitante ≠ densidade oficial da Anatel, acesso ≠ cobertura, mediana de 3 meses e seus limites, alertas, score compensatório, frestas da malha simplificada.
+2. Etapa 8: README (em português, com resumo em inglês: decisão do José em 28/11/2026) e deploy no Streamlit Community Cloud. O README deve explicar as limitações registradas aqui: densidade por habitante ≠ densidade oficial da Anatel, acesso ≠ cobertura, mediana de 3 meses e seus limites, alertas, score compensatório, frestas da malha simplificada.
 
 ---
 

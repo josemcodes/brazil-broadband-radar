@@ -25,6 +25,12 @@ ROOT = Path(__file__).resolve().parents[1]
 GOLD_PARQUET = ROOT / "data" / "gold" / "municipios.parquet"
 GOLD_MALHA = ROOT / "data" / "gold" / "malha_municipios.geojson"  # gerado por python -m src.malha
 
+# Tamanho do quadro do mapa, para calcular o zoom que enquadra a área. A altura é a
+# definida no layout; a largura é uma estimativa da coluna da direita numa tela comum
+# (o Python não sabe a largura real da tela do navegador).
+ALTURA_MAPA_PX = 520
+LARGURA_MAPA_PX = 600
+
 # Pilar -> (coluna de percentil no arquivo gold, rótulo no app).
 PILARES = {
     "demanda": ("p_demanda", "Demanda: domicílios urbanos"),
@@ -36,6 +42,29 @@ PILARES = {
 PILARES_POR_MODO = {
     "Expandir": ["demanda", "saturacao", "renda", "concorrencia"],
     "Converter": ["demanda", "saturacao", "renda", "concorrencia", "conversao"],
+}
+# Texto que aparece ao passar o mouse no ícone "?" de cada peso (parâmetro help).
+AJUDA_PILAR = {
+    "demanda": (
+        "Tamanho do mercado: número de domicílios urbanos (Censo 2022). "
+        "Mais domicílios = mais clientes possíveis = melhor."
+    ),
+    "saturacao": (
+        "Quanto falta conectar: acessos de banda larga por 100 habitantes. "
+        "Densidade baixa = mais gente sem internet fixa = melhor."
+    ),
+    "renda": (
+        "Quem pode pagar: renda domiciliar per capita média (Censo 2022). "
+        "Mais renda = melhor."
+    ),
+    "concorrencia": (
+        "Quão dominado é o mercado: HHI, de 0 (muitos concorrentes pequenos) a 10.000 (monopólio). "
+        "Mercado pulverizado (HHI baixo) = mais fácil entrar ou ganhar clientes = melhor."
+    ),
+    "conversao": (
+        "Só no Converter: participação da Vivo nos acessos do município. "
+        "Participação baixa = a rede já existe e há muitos clientes para conquistar = melhor."
+    ),
 }
 DESCRICAO_MODO = {
     "Expandir": "Municípios onde a Vivo **não tem rede de fibra**: onde vale a pena chegar?",
@@ -80,10 +109,20 @@ def malha_e_enquadramento(codigos: tuple[str, ...]) -> tuple[dict, dict, float]:
                     lons.append(lon)
                     lats.append(lat)
     centro = {"lon": (min(lons) + max(lons)) / 2, "lat": (min(lats) + max(lats)) / 2}
-    # Zoom: cada nível a mais mostra metade da largura. 360° no zoom 0; o −0,6 é
-    # uma folga para a caixa caber inteira na tela.
-    extensao = max(max(lons) - min(lons), max(lats) - min(lats), 0.1)
-    zoom = math.log2(360 / extensao) - 0.6
+    # Zoom que faz a caixa caber no quadro do mapa. No mapa de fundo (MapLibre), o
+    # mundo inteiro tem 512 px de largura no zoom 0 e dobra a cada nível: no zoom z,
+    # 360° de longitude ocupam 512 × 2^z px. A latitude usa a projeção de Mercator, em
+    # que o mundo inteiro tem 2π de altura (em radianos de Mercator).
+    # Calcula o zoom que cabe na largura e o que cabe na altura e fica com o menor;
+    # o −0,15 é uma folga para as bordas não encostarem no quadro.
+    def mercator(lat: float) -> float:
+        return math.log(math.tan(math.pi / 4 + math.radians(lat) / 2))
+
+    largura_lon = max(max(lons) - min(lons), 0.01)
+    altura_merc = max(mercator(max(lats)) - mercator(min(lats)), 0.0002)
+    zoom_largura = math.log2(LARGURA_MAPA_PX * 360 / (512 * largura_lon))
+    zoom_altura = math.log2(ALTURA_MAPA_PX * 2 * math.pi / (512 * altura_merc))
+    zoom = min(zoom_largura, zoom_altura) - 0.15
     return {"type": "FeatureCollection", "features": features}, centro, zoom
 
 
@@ -117,6 +156,25 @@ def copiar_valor(origem: str, destino: str) -> None:
     st.session_state[destino] = st.session_state[origem]
 
 
+INTERVALO_PADRAO = (1, 30)
+
+
+def intervalo_da_barra(chave: str) -> None:
+    """Callback: a barra de intervalo mudou; copia o início e o fim para as caixas."""
+    inicio, fim = st.session_state[f"barra_{chave}"]
+    st.session_state[f"de_{chave}"] = inicio
+    st.session_state[f"ate_{chave}"] = fim
+
+
+def intervalo_das_caixas(chave: str) -> None:
+    """Callback: uma das caixas mudou; atualiza a barra. Se o início passar do fim, troca os dois."""
+    inicio, fim = st.session_state[f"de_{chave}"], st.session_state[f"ate_{chave}"]
+    if inicio > fim:
+        inicio, fim = fim, inicio
+        st.session_state[f"de_{chave}"], st.session_state[f"ate_{chave}"] = inicio, fim
+    st.session_state[f"barra_{chave}"] = (inicio, fim)
+
+
 def restaurar_pesos() -> None:
     """Callback do botão: volta todos os pesos para o padrão (pesos iguais = score oficial)."""
     for p in PILARES:
@@ -134,19 +192,24 @@ INDICADOR_DO_PILAR = {
     "concorrencia": ("HHI (0 a 10.000)", "hhi", "menor é melhor", "{:,.0f}"),
     "conversao": ("Participação da Vivo", "part_vivo", "menor é melhor", "{:.1%}"),
 }
+# Coluna do alerta -> (ícone, título curto, explicação). Usado na tabela, na legenda
+# abaixo dela e na ficha, para o mesmo alerta ter sempre o mesmo nome.
 EXPLICACAO_ALERTA = {
     "alerta_queda_12m": (
+        "⚠️",
         "Queda forte em 12 meses",
         "Os acessos caíram mais de 30% em um ano. Pode ser real (um provedor fechou) ou um provedor "
         "que parou de declarar à Anatel. Nos dois casos a densidade cai e o município sobe no score: "
         "confira antes de acreditar na oportunidade.",
     ),
     "alerta_sub_declaracao": (
+        "⚠️",
         "Possível sub-declaração",
         "Menos de 1 acesso por 100 habitantes. Provavelmente há provedores que não declaram à Anatel, "
         "e o espaço para crescer parece maior do que é.",
     ),
     "alerta_satelite_urbano": (
+        "🛰️",
         "Satélite em área urbana",
         "Pelo menos 20% dos acessos são por satélite num município majoritariamente urbano. Sugere "
         "que a rede fixa não chega bem: possível demanda reprimida (uma oportunidade).",
@@ -170,16 +233,90 @@ def ir_para(modo: str) -> None:
     st.session_state["uf"] = TODAS_UFS
 
 
+# Para o resumo da ficha: o que cada pilar quer dizer quando é forte ou fraco.
+# {valor} e {mediana} são trocados pelos números do município e do modo.
+FRASE_PILAR = {
+    "demanda": ("mercado grande ({valor} domicílios urbanos, contra {mediana} na mediana do modo)",
+                "mercado pequeno ({valor} domicílios urbanos, contra {mediana} na mediana do modo)"),
+    "saturacao": ("muita gente ainda sem internet fixa ({valor} acessos por 100 habitantes, contra {mediana})",
+                  "mercado já bem conectado ({valor} acessos por 100 habitantes, contra {mediana})"),
+    "renda": ("renda acima da maioria (R$ {valor} per capita, contra R$ {mediana})",
+              "renda abaixo da maioria (R$ {valor} per capita, contra R$ {mediana})"),
+    "concorrencia": ("mercado pulverizado, sem concorrente dominante (HHI {valor}, contra {mediana})",
+                     "mercado concentrado em poucas prestadoras (HHI {valor}, contra {mediana})"),
+    "conversao": ("a Vivo tem pouca participação ({valor}, contra {mediana}): muitos clientes a conquistar",
+                  "a Vivo já tem boa parte do mercado ({valor}, contra {mediana})"),
+}
+FORTE, FRACO = 0.7, 0.3  # percentil a partir do qual um pilar conta como ponto forte / fraco
+
+
+def resumo_municipio(linha: pd.Series, modo: str, pesos: dict[str, float], do_modo: pd.DataFrame) -> str:
+    """Escreve, com regras fixas, um resumo do score do município em linguagem simples.
+
+    Não usa IA: monta frases a partir dos percentis. Pilar com percentil >= 0,7 é ponto
+    forte (melhor que 70% do modo); <= 0,3, ponto fraco. Pilares com peso 0 ficam de fora.
+    """
+    n_modo = len(do_modo)
+    posicao = linha["posicao_app"]
+    metade_de_cima = posicao <= n_modo / 2
+    # "Entre os X% melhores" só faz sentido na metade de cima; na de baixo, o último
+    # colocado apareceria como "entre os 100% melhores". Lá, conta-se a partir do fim.
+    if metade_de_cima:
+        faixa = f"está entre os **{math.ceil(100 * posicao / n_modo)}% melhores**"
+    else:
+        faixa = f"está entre os **{math.ceil(100 * (n_modo - posicao + 1) / n_modo)}% piores**"
+    score_txt = br(format(linha["score_app"], ".1f"))
+    partes = [f"**Score {score_txt}**, {posicao}º de {n_modo} no modo {modo}: {faixa}."]
+
+    fortes, fracos = [], []
+    for p, peso in pesos.items():
+        if peso == 0:
+            continue
+        _, coluna, _, fmt = INDICADOR_DO_PILAR[p]
+        valores = {"valor": br(fmt.format(linha[coluna])), "mediana": br(fmt.format(do_modo[coluna].median()))}
+        percentil = linha[PILARES[p][0]]
+        if percentil >= FORTE:
+            fortes.append(FRASE_PILAR[p][0].format(**valores))
+        elif percentil <= FRACO:
+            fracos.append(FRASE_PILAR[p][1].format(**valores))
+    if fortes:
+        partes.append("**A favor:** " + "; ".join(fortes) + ".")
+    if fracos:
+        partes.append("**Contra:** " + "; ".join(fracos) + ".")
+    if not fortes and not fracos:
+        partes.append("Nenhum pilar se destaca: o município fica perto do meio do modo em todos.")
+
+    # Tipo de oportunidade, pela saturação: o pilar que diz se há casas a conectar.
+    # Só na metade de cima do modo: no fim do ranking, falar em "a oportunidade é..."
+    # sugeriria uma oportunidade que o score diz que não é forte.
+    p_sat = linha["p_saturacao"]
+    usa_saturacao = pesos.get("saturacao", 0) > 0
+    if usa_saturacao and metade_de_cima and p_sat <= FRACO:
+        partes.append("**Leitura:** com o mercado já bem conectado, a oportunidade é mais de "
+                      "**ganhar clientes de outras prestadoras** do que de conectar casas novas.")
+    elif usa_saturacao and metade_de_cima and p_sat >= FORTE:
+        partes.append("**Leitura:** há muitas casas ainda sem internet fixa: a oportunidade é de "
+                      "**conectar quem ainda não tem**.")
+    elif usa_saturacao and not metade_de_cima and p_sat >= FORTE:
+        partes.append("**Leitura:** há muitas casas ainda sem internet fixa, mas os outros pilares "
+                      "deixam o município na metade de baixo do modo.")
+    elif not metade_de_cima:
+        partes.append("**Leitura:** o município está na metade de baixo do modo: não é uma das "
+                      "oportunidades fortes com os pesos atuais.")
+
+    if texto_alertas(linha):
+        partes.append("Confira os alertas acima antes de agir.")
+    return "\n\n".join(partes)
+
+
 def texto_alertas(linha: pd.Series) -> str:
     """Junta os alertas de um município numa frase curta para a tabela."""
-    alertas = []
-    if linha["alerta_queda_12m"]:
-        alertas.append("queda > 30% em 12 meses")
-    if linha["alerta_sub_declaracao"]:
-        alertas.append("possível sub-declaração")
-    if linha["alerta_satelite_urbano"]:
-        alertas.append("satélite em área urbana")
-    return "; ".join(alertas)
+    # Mesmos títulos e ícones da ficha, do README e da legenda abaixo da tabela.
+    return "; ".join(
+        f"{icone} {titulo}"
+        for coluna, (icone, titulo, _) in EXPLICACAO_ALERTA.items()
+        if linha[coluna]
+    )
 
 
 # -----------------------------------------------------------------------------
@@ -198,7 +335,17 @@ mes_ref = pd.Timestamp(municipios["mes_ref"].iloc[0])
 with st.sidebar:
     st.header("Filtros")
     # key="modo" e key="uf": os botões da busca de município escrevem nessas keys.
-    modo = st.radio("Modo de decisão", list(PILARES_POR_MODO), horizontal=True, key="modo")
+    modo = st.radio(
+        "Modo de decisão", list(PILARES_POR_MODO), horizontal=True, key="modo",
+        help=(
+            "**Expandir:** municípios onde a Vivo ainda não tem rede de fibra. Mostra onde vale a pena "
+            "construir rede e chegar: muitos domicílios, pouca gente conectada, renda e mercado pouco dominado.\n\n"
+            "**Converter:** municípios onde a Vivo já tem rede de fibra (100 ou mais acessos de fibra). "
+            "Mostra onde dá para ganhar mais clientes com a rede que já existe: além dos mesmos critérios, "
+            "pesa a participação da Vivo (quanto menor, mais espaço).\n\n"
+            "Cada município está em um modo só, e o score de um modo não se compara com o do outro."
+        ),
+    )
     st.caption(DESCRICAO_MODO[modo])
 
     ufs = sorted(municipios["uf"].unique())
@@ -218,6 +365,7 @@ with st.sidebar:
         st.slider(
             PILARES[p][1], min_value=0.0, max_value=PESO_MAXIMO, step=0.01,
             key=f"peso_{p}", on_change=copiar_valor, args=(f"peso_{p}", f"caixa_{p}"),
+            help=AJUDA_PILAR[p],   # ícone "?" ao lado do nome: o texto aparece ao passar o mouse
         )
         st.number_input(
             f"Peso exato: {PILARES[p][1]}", min_value=0.0, max_value=PESO_MAXIMO, step=0.01,
@@ -227,7 +375,37 @@ with st.sidebar:
         pesos[p] = st.session_state[f"peso_{p}"]
     st.button("Restaurar pesos iguais", on_click=restaurar_pesos)
 
-    top_n = st.slider("Quantos municípios no ranking", min_value=10, max_value=100, value=20, step=10)
+    # Intervalo do ranking: uma barra com duas pontas (início e fim) e, embaixo, duas
+    # caixas para digitar. O máximo é o número de municípios da lista atual (modo e UF),
+    # por isso cada combinação de modo e UF tem as suas keys: trocar para uma lista menor
+    # não deixa um valor antigo fora do limite.
+    st.subheader("Intervalo do ranking")
+    n_lista = int(((municipios["modo"] == modo) & ((municipios["uf"] == uf) | (uf == TODAS_UFS))).sum())
+    chave = f"{modo}_{uf}"
+    if n_lista <= 1:
+        intervalo = (1, max(n_lista, 1))   # com 1 município só, a barra não tem o que escolher
+    else:
+        padrao = (INTERVALO_PADRAO[0], min(INTERVALO_PADRAO[1], n_lista))
+        st.session_state.setdefault(f"barra_{chave}", padrao)
+        st.session_state.setdefault(f"de_{chave}", padrao[0])
+        st.session_state.setdefault(f"ate_{chave}", padrao[1])
+        st.slider(
+            "Posições na lista", min_value=1, max_value=n_lista, key=f"barra_{chave}",
+            on_change=intervalo_da_barra, args=(chave,),
+            help="Arraste as duas pontas para escolher do 1º ao último da lista. Para um "
+            "intervalo exato, digite nas caixas abaixo.",
+        )
+        st.caption("Defina seu intervalo")
+        caixa_de, caixa_ate = st.columns(2)
+        caixa_de.number_input(
+            "De", min_value=1, max_value=n_lista, step=1, key=f"de_{chave}",
+            on_change=intervalo_das_caixas, args=(chave,),
+        )
+        caixa_ate.number_input(
+            "Até", min_value=1, max_value=n_lista, step=1, key=f"ate_{chave}",
+            on_change=intervalo_das_caixas, args=(chave,),
+        )
+        intervalo = st.session_state[f"barra_{chave}"]
 
 if sum(pesos.values()) == 0:
     st.warning("Todos os pesos estão em 0: escolha pelo menos um pilar.")
@@ -242,15 +420,16 @@ if uf != TODAS_UFS:
 # --- Cabeçalho ----------------------------------------------------------------
 st.title("Radar de Conectividade")
 st.markdown(
-    "Onde a banda larga fixa tem espaço para crescer, e onde a Vivo pode agir. "
-    f"Dados públicos da Anatel (mediana de 3 meses em torno de {mes_ref:%m/%Y}) e do IBGE."
+    "Estudo de caso, com dados públicos, sobre onde a banda larga fixa tem espaço para crescer "
+    "nos municípios brasileiros. Operadora de referência: Vivo. "
+    f"Dados da Anatel (mediana de 3 meses em torno de {mes_ref:%m/%Y}), do IBGE e do Ipea."
 )
 st.markdown(f"**Modo {modo}.** {DESCRICAO_MODO[modo]}")
 
 peso_total = sum(pesos.values())
 st.caption(
     "Peso efetivo: "
-    + " · ".join(f"{PILARES[p][1].split(':')[0]} {peso / peso_total:.1%}" for p, peso in pesos.items())
+    + " · ".join(f"{PILARES[p][1].split(':')[0]} {br(f'{peso / peso_total:.1%}')}" for p, peso in pesos.items())
     + ". O score vai de 0 a 100 e só compara municípios do mesmo modo."
 )
 
@@ -287,70 +466,118 @@ if escolha is not None:
         c1, c2, c3 = st.columns(3)
         c1.metric("Posição no modo", f"{selecionado['posicao_app']}º de {(municipios['modo'] == modo).sum()}")
         c2.metric("Score", f"{selecionado['score_app']:.1f}".replace(".", ","))
-        c3.metric("Alertas", texto_alertas(selecionado) or "nenhum")
+        c3.metric("Alertas", texto_alertas(selecionado) or "Nenhum")
 
-# --- Ranking --------------------------------------------------------------------
-st.subheader(f"Ranking: {modo}" + ("" if uf == TODAS_UFS else f" em {uf}"))
-tabela = ranking.head(top_n).assign(alertas=lambda d: d.apply(texto_alertas, axis=1))
-st.dataframe(
-    tabela[["posicao_app", "nome_municipio", "uf", "score_app", "alertas"]],
-    hide_index=True,
-    width="stretch",  # ocupa a largura da página
-    column_config={
-        "posicao_app": st.column_config.NumberColumn("Posição no modo"),
-        "nome_municipio": st.column_config.TextColumn("Município"),
-        "uf": st.column_config.TextColumn("UF"),
-        "score_app": st.column_config.ProgressColumn("Score", min_value=0, max_value=100, format="%.1f"),
-        "alertas": st.column_config.TextColumn("Alertas (conferir antes de agir)"),
-    },
-)
-st.caption(
-    "Alertas marcam, não excluem. Queda forte ou sub-declaração: a densidade baixa pode ser "
-    "falha de envio dos provedores. Satélite em área urbana: possível demanda reprimida."
-)
+# --- Ranking e mapa, lado a lado ------------------------------------------------------
+# Em telas largas, o ranking fica à esquerda e o mapa à direita, ocupando a largura que
+# sobrava ao lado da tabela. Em telas estreitas (celular), o Streamlit empilha as colunas.
+ALTURA_BLOCO = ALTURA_MAPA_PX  # mesma altura para a tabela e o mapa, para os dois ficarem alinhados
+# Alinhamento: as duas colunas têm a mesma sequência no topo (título e, logo abaixo, a
+# tabela ou o mapa, com a mesma altura). Qualquer texto extra entre o título e a tabela
+# empurraria a tabela para baixo do mapa; por isso a frase "Mostrando..." fica embaixo.
 
-# --- Mapa -----------------------------------------------------------------------
-# Mostra só os municípios do modo (e da UF, se filtrada); os outros ficam sem cor.
-# choropleth_map desenha com WebGL sobre um mapa de fundo (MapLibre), o que aguenta
-# milhares de contornos melhor que o mapa em SVG (px.choropleth).
-st.subheader("Mapa")
-if GOLD_MALHA.exists():
-    geo, centro, zoom = malha_e_enquadramento(tuple(ranking["cod_ibge"]))
-    if selecionado is not None:
-        # Centraliza no município localizado. O limite de zoom 9 evita aproximar
-        # demais nos municípios muito pequenos e perder a referência dos vizinhos.
-        geo_sel, centro, zoom = malha_e_enquadramento((selecionado["cod_ibge"],))
-        zoom = min(zoom, 9)
-    mapa = px.choropleth_map(
-        ranking,
-        geojson=geo,
-        locations="cod_ibge",
-        featureidkey="properties.cod_ibge",   # onde fica o código em cada feature do GeoJSON
-        color="score_app",
-        range_color=(0, 100),                 # escala fixa: a cor de um score não muda com o filtro
-        color_continuous_scale="YlGnBu",
-        hover_name="nome_municipio",
-        hover_data={"uf": True, "posicao_app": True, "score_app": ":.1f", "cod_ibge": False},
-        labels={"score_app": "Score", "posicao_app": "Posição no modo", "uf": "UF"},
-        map_style="carto-positron",
-        center=centro,
-        zoom=zoom,
-        opacity=0.85,
+# Algumas UFs não têm nenhum município num modo (ex.: AC no Converter). Sem esta
+# parada, a tabela sairia vazia e o mapa quebraria ao calcular o enquadramento.
+if ranking.empty:
+    st.info(f"Nenhum município de {uf} está no modo {modo}. Troque o modo ou a UF.")
+    st.stop()
+coluna_ranking, coluna_mapa = st.columns([1.15, 1], gap="medium")
+
+with coluna_ranking:
+    st.subheader(f"Ranking: {modo}" + ("" if uf == TODAS_UFS else f" em {uf}"))
+    # Linhas do intervalo escolhido. iloc conta a partir de 0: do 1º ao 30º = linhas 0 a 29.
+    # O intervalo é da lista mostrada: no Brasil, coincide com a posição no modo; com
+    # filtro de UF, é a ordem dentro da UF (a coluna Posição continua nacional).
+    tabela = ranking.iloc[intervalo[0] - 1:intervalo[1]].assign(
+        alertas=lambda d: d.apply(texto_alertas, axis=1)
     )
-    mapa.update_traces(marker_line_width=0)   # sem borda: com 5 mil municípios, a borda vira um borrão
-    if selecionado is not None:
-        # Segunda camada só com o município localizado: sem preenchimento (cor
-        # transparente) e com borda vermelha grossa, desenhada por cima do mapa.
-        mapa.add_trace(go.Choroplethmap(
-            geojson=geo_sel, locations=[selecionado["cod_ibge"]], z=[1],
-            featureidkey="properties.cod_ibge",
-            colorscale=[[0, "rgba(0,0,0,0)"], [1, "rgba(0,0,0,0)"]], showscale=False,
-            marker_line_width=3, marker_line_color="red", hoverinfo="skip",
-        ))
-    mapa.update_layout(margin=dict(l=0, r=0, t=0, b=0), height=520)
-    st.plotly_chart(mapa, width="stretch")
-else:
-    st.info("Mapa indisponível: rode python -m src.malha para gerar data/gold/malha_municipios.geojson.")
+    st.dataframe(
+        tabela[["posicao_app", "nome_municipio", "uf", "score_app", "alertas"]],
+        hide_index=True,
+        height=ALTURA_BLOCO,
+        # Larguras em pixels por coluna (~800 px no total). A tabela ocupa a largura da
+        # coluna; o que sobra é dividido igualmente entre as colunas da tabela (regra do
+        # Streamlit), mas, ao lado do mapa, sobra pouco.
+        width="stretch",
+        column_config={
+            # help: texto que aparece ao passar o mouse no nome da coluna.
+            "posicao_app": st.column_config.NumberColumn(
+                "Posição", width=70,
+                help="Posição entre todos os municípios do modo no Brasil (1 = melhor), mesmo com o filtro de UF.",
+            ),
+            "nome_municipio": st.column_config.TextColumn("Município", width=200),
+            "uf": st.column_config.TextColumn("UF", width=50),
+            "score_app": st.column_config.ProgressColumn(
+                "Score", min_value=0, max_value=100, format="%.1f", width=220,
+                # "auto": barra verde acima da metade da escala (50) e vermelha abaixo. A barra do
+                # Streamlit aceita só uma cor ou este modo de duas; faixas exigiriam trocar a barra.
+                color="auto",
+                help="De 0 a 100: média ponderada da posição do município em cada pilar, entre os "
+                "municípios do mesmo modo. Localize um município para ver de onde vem cada ponto.",
+            ),
+            "alertas": st.column_config.TextColumn(
+                "Alertas (conferir antes de agir)", width=260,
+                help="⚠️ Queda forte em 12 meses e ⚠️ Possível sub-declaração: a densidade baixa pode ser "
+                "falha de envio dos provedores. 🛰️ Satélite em área urbana: possível demanda reprimida. "
+                "Explicação completa logo abaixo da tabela.",
+            ),
+        },
+    )
+    st.caption(f"Mostrando do {intervalo[0]}º ao {intervalo[1]}º de {len(ranking)} municípios da lista.")
+    # Legenda dos alertas: fechada por padrão, para não ocupar espaço de quem já sabe.
+    with st.expander("O que significam os alertas?"):
+        for icone, titulo, texto in EXPLICACAO_ALERTA.values():
+            st.markdown(f"{icone} **{titulo}.** {texto}")
+        st.caption("Os alertas marcam, não excluem: o município continua no ranking.")
+
+with coluna_mapa:
+    # Mostra só os municípios do modo (e da UF, se filtrada); os outros ficam sem cor.
+    # choropleth_map desenha com WebGL sobre um mapa de fundo (MapLibre), o que aguenta
+    # milhares de contornos melhor que o mapa em SVG (px.choropleth).
+    # "Mapa de oportunidades": é um mapa coroplético (cada município pintado pelo seu
+    # score), e não um heatmap, que costuma indicar manchas de densidade de pontos.
+    st.subheader("Mapa de oportunidades", help=(
+        "Cada município é pintado pelo score do modo escolhido: quanto mais escuro, maior a "
+        "oportunidade. Só aparecem os municípios do modo (e da UF, se filtrada). Passe o mouse "
+        "para ver o nome, a posição e o score."
+    ))
+    if GOLD_MALHA.exists():
+        geo, centro, zoom = malha_e_enquadramento(tuple(ranking["cod_ibge"]))
+        if selecionado is not None:
+            # Centraliza no município localizado. O limite de zoom 9 evita aproximar
+            # demais nos municípios muito pequenos e perder a referência dos vizinhos.
+            geo_sel, centro, zoom = malha_e_enquadramento((selecionado["cod_ibge"],))
+            zoom = min(zoom, 9)
+        mapa = px.choropleth_map(
+            ranking,
+            geojson=geo,
+            locations="cod_ibge",
+            featureidkey="properties.cod_ibge",   # onde fica o código em cada feature do GeoJSON
+            color="score_app",
+            range_color=(0, 100),                 # escala fixa: a cor de um score não muda com o filtro
+            color_continuous_scale="YlGnBu",
+            hover_name="nome_municipio",
+            hover_data={"uf": True, "posicao_app": True, "score_app": ":.1f", "cod_ibge": False},
+            labels={"score_app": "Score", "posicao_app": "Posição no modo", "uf": "UF"},
+            map_style="carto-positron",
+            center=centro,
+            zoom=zoom,
+            opacity=0.85,
+        )
+        mapa.update_traces(marker_line_width=0)   # sem borda: com 5 mil municípios, a borda vira um borrão
+        if selecionado is not None:
+            # Segunda camada só com o município localizado: sem preenchimento (cor
+            # transparente) e com borda vermelha grossa, desenhada por cima do mapa.
+            mapa.add_trace(go.Choroplethmap(
+                geojson=geo_sel, locations=[selecionado["cod_ibge"]], z=[1],
+                featureidkey="properties.cod_ibge",
+                colorscale=[[0, "rgba(0,0,0,0)"], [1, "rgba(0,0,0,0)"]], showscale=False,
+                marker_line_width=3, marker_line_color="red", hoverinfo="skip",
+            ))
+        mapa.update_layout(margin=dict(l=0, r=0, t=0, b=0), height=ALTURA_BLOCO)
+        st.plotly_chart(mapa, width="stretch")
+    else:
+        st.info("Mapa indisponível: rode python -m src.malha para gerar data/gold/malha_municipios.geojson.")
 
 # --- Ficha do município -----------------------------------------------------------
 # Aparece quando um município do modo atual é localizado na busca. Mostra os
@@ -360,19 +587,22 @@ if selecionado is not None:
 
     # Indicadores, em duas linhas de 4 números.
     cresc = selecionado["crescimento_12m"]
+    # (rótulo, valor, texto do ícone "?"; None = sem ícone)
     numeros = [
-        ("População (2026)", br(f"{selecionado['populacao_2026']:,.0f}")),
-        ("Acessos de banda larga", br(f"{selecionado['acessos']:,.0f}")),
-        ("Densidade (acessos/100 hab.)", br(f"{selecionado['densidade']:.1f}")),
-        ("Domicílios sem banda larga", br(f"{selecionado['domicilios_sem_bl']:,.0f}")),
-        ("Fibra", br(f"{selecionado['part_fibra']:.1%}")),
-        ("Via satélite", br(f"{selecionado['part_satelite']:.1%}")),
-        ("Participação da Vivo", br(f"{selecionado['part_vivo']:.1%}")),
-        ("Crescimento em 12 meses", "sem dado" if pd.isna(cresc) else br(f"{cresc:+.1%}")),
+        ("População (2026)", br(f"{selecionado['populacao_2026']:,.0f}"), None),
+        ("Acessos de banda larga", br(f"{selecionado['acessos']:,.0f}"), None),
+        ("Densidade (acessos/100 hab.)", br(f"{selecionado['densidade']:.1f}"), None),
+        ("Domicílios sem banda larga", br(f"{selecionado['domicilios_sem_bl']:,.0f}"), None),
+        ("Fibra", br(f"{selecionado['part_fibra']:.1%}"),
+         "Parte dos acessos de banda larga do município que chega por fibra óptica, somando todas as "
+         "prestadoras (não só a Vivo). O resto chega por cabo coaxial, rádio, satélite ou cabo metálico."),
+        ("Via satélite", br(f"{selecionado['part_satelite']:.1%}"), None),
+        ("Participação da Vivo", br(f"{selecionado['part_vivo']:.1%}"), None),
+        ("Crescimento em 12 meses", "sem dado" if pd.isna(cresc) else br(f"{cresc:+.1%}"), None),
     ]
     for inicio in (0, 4):
-        for coluna, (rotulo, valor) in zip(st.columns(4), numeros[inicio:inicio + 4]):
-            coluna.metric(rotulo, valor)
+        for coluna, (rotulo, valor, ajuda) in zip(st.columns(4), numeros[inicio:inicio + 4]):
+            coluna.metric(rotulo, valor, help=ajuda)
 
     # Decomposição do score: cada pilar soma (peso ÷ soma dos pesos) × percentil × 100.
     # Com pesos iguais no Expandir, cada pilar vale até 25 pontos; no Converter, até 20.
@@ -398,7 +628,8 @@ if selecionado is not None:
         width="stretch",
         column_config={
             "Percentil": st.column_config.ProgressColumn(
-                "Percentil (1 = melhor do modo)", min_value=0, max_value=1, format="%.2f"
+                "Percentil (1 = melhor do modo)", min_value=0, max_value=1, format="%.2f",
+                color="auto",  # verde acima de 0,5 (melhor que metade do modo), vermelho abaixo
             ),
         },
     )
@@ -412,8 +643,25 @@ if selecionado is not None:
     # Alertas, cada um com o que ele quer dizer.
     alertas = [EXPLICACAO_ALERTA[a] for a in EXPLICACAO_ALERTA if selecionado[a]]
     if alertas:
-        for titulo, texto in alertas:
-            st.warning(f"**{titulo}.** {texto}")
+        for icone, titulo, texto in alertas:
+            st.warning(f"**{titulo}.** {texto}", icon=icone)
     else:
         st.success("Nenhum alerta para este município.")
-    st.caption("Os dados mostram contratos de banda larga (acessos), não onde a rede chega (cobertura).")
+
+    # Resumo em linguagem simples, montado por regras a partir dos percentis (sem IA).
+    st.markdown("**O que o score quer dizer**")
+    st.markdown(resumo_municipio(selecionado, modo, pesos, do_modo))
+    st.caption(
+        "Resumo automático: pilar com percentil de 0,7 ou mais conta como ponto a favor; de 0,3 ou "
+        "menos, como ponto contra. Os dados mostram contratos de banda larga (acessos), não onde a "
+        "rede chega (cobertura)."
+    )
+
+# --- Rodapé ---------------------------------------------------------------------------
+# O mesmo aviso do fim do README: é um estudo de caso com dados públicos.
+st.divider()
+st.caption(
+    "Estudo de caso independente, feito apenas com dados públicos (Anatel, IBGE e Ipea), agregados "
+    "por município. A Vivo é a operadora de referência do estudo; o projeto não tem vínculo com a Vivo "
+    "nem com a Telefônica Brasil e não usa dados internos de nenhuma empresa."
+)

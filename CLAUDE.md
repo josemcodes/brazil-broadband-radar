@@ -59,7 +59,7 @@ radar-conectividade/
 │   └── sensibilidade.py  # análise de sensibilidade do score (só lê o gold)
 ├── app/
 │   └── streamlit_app.py
-├── README.md         # em inglês, com resumo em português
+├── README.md         # em português, com resumo em inglês
 ├── requirements.txt
 ├── .gitignore
 └── CLAUDE.md
