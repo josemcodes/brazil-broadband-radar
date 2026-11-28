@@ -73,3 +73,74 @@ SELECT
     max(valor) FILTER (WHERE variavel = '13534') AS renda_pc_mediana
 FROM bruto
 GROUP BY cod_ibge;
+
+
+-- -----------------------------------------------------------------------------
+-- Anatel: acessos de banda larga fixa, 2025 e 2026, em formato longo
+-- Uma linha por (provedor, município, características, mês). Guarda TODOS os tipos
+-- de produto: o filtro 'INTERNET' é feito nos indicadores (02_indicadores.sql).
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE TABLE clean_acessos AS
+WITH
+-- Os arquivos _Colunas têm um mês por coluna ("2025-01", "2025-02", ...). O UNPIVOT
+-- transforma essas colunas em linhas: o nome da coluna vira "mes" e o valor, "acessos".
+-- COLUMNS('^\d{4}-\d{2}$') pega toda coluna cujo nome é 4 dígitos, hífen, 2 dígitos.
+-- O UNPIVOT descarta os NULL (= provedor não enviou o mês), o que também remove as
+-- 198 linhas de 2026 que têm todos os meses vazios.
+acessos_2025 AS (
+    UNPIVOT (
+        -- Município: o nome oficial vem do IBGE. Velocidade: tem outliers absurdos;
+        -- usamos a Faixa de Velocidade (docs/notas_dados.md, alerta 4).
+        SELECT * EXCLUDE ("Município", "Velocidade")
+        FROM read_csv('data/raw/anatel/Acessos_Banda_Larga_Fixa_2025_Colunas.csv',
+                      delim = ';', header = true,
+                      -- texto: CNPJ tem zero à esquerda; o código IBGE é texto em todas as bases
+                      types = {'CNPJ': 'VARCHAR', 'Código IBGE Município': 'VARCHAR'})
+    )
+    ON COLUMNS('^\d{4}-\d{2}$')
+    INTO NAME mes VALUE acessos
+),
+acessos_2026 AS (
+    UNPIVOT (
+        SELECT * EXCLUDE ("Município", "Velocidade")
+        FROM read_csv('data/raw/anatel/Acessos_Banda_Larga_Fixa_2026_Colunas.csv',
+                      delim = ';', header = true,
+                      types = {'CNPJ': 'VARCHAR', 'Código IBGE Município': 'VARCHAR'})
+    )
+    ON COLUMNS('^\d{4}-\d{2}$')
+    INTO NAME mes VALUE acessos
+),
+-- Os dois anos têm as mesmas 13 colunas descritivas (docs/notas_dados.md, seção 4).
+acessos AS (
+    SELECT * FROM acessos_2025
+    UNION ALL
+    SELECT * FROM acessos_2026
+)
+SELECT
+    "Código IBGE Município"           AS cod_ibge,
+    "UF"                              AS uf,
+    CAST(mes || '-01' AS DATE)        AS mes,         -- '2026-08' -> 2026-08-01
+    "CNPJ"                            AS cnpj,
+    "Empresa"                         AS empresa,
+    "Grupo Econômico"                 AS grupo_economico,  -- vale por linha e mês (muda com fusões)
+    "Grupo Econômico" = 'TELEFONICA'  AS is_vivo,     -- Telefônica = Vivo
+    "Porte da Prestadora"             AS porte_prestadora,
+    "Tipo de Pessoa"                  AS tipo_pessoa,
+    "Tipo de Produto"                 AS tipo_produto,
+    "Meio de Acesso"                  AS meio_acesso,      -- define fibra e satélite
+    "Tecnologia"                      AS tecnologia,
+    "Faixa de Velocidade"             AS faixa_velocidade,
+    acessos
+FROM acessos;
+
+
+-- -----------------------------------------------------------------------------
+-- Anatel: total Brasil por mês (arquivo Total). Serve para validar as somas
+-- da clean_acessos no checks.py.
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE TABLE clean_anatel_total AS
+SELECT
+    make_date("Ano", "Mês", 1)  AS mes,
+    "Acessos"                   AS acessos
+FROM read_csv('data/raw/anatel/Acessos_Banda_Larga_Fixa_Total.csv',
+              delim = ';', header = true);
