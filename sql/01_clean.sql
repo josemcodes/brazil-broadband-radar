@@ -21,7 +21,7 @@ SELECT
     -- judicial. A população usada é a estimativa do IBGE; este flag só sinaliza.
     "Unnamed: 5" IS NOT NULL                    AS pop_judicial
 FROM raw_populacao
-WHERE "COD. UF" IS NOT NULL;  -- descarta as 30 linhas de rodapé (fonte e notas)
+WHERE "COD. UF" IS NOT NULL;  -- descarta o rodapé (linhas vazias, fonte e notas)
 
 
 -- -----------------------------------------------------------------------------
@@ -66,6 +66,10 @@ WITH bruto AS (
         CAST(V AS DOUBLE) AS valor
     FROM read_json('data/raw/censo2022_t10295_renda_per_capita.json')
     WHERE regexp_full_match(D1C, '[0-9]{7}')
+      -- Só a categoria Total de sexo (D4), cor ou raça (D5) e grupo de idade (D6).
+      -- A URL do download já pede só os totais; o filtro aqui protege contra uma URL
+      -- mudada, em que o max abaixo escolheria em silêncio a maior renda entre as categorias.
+      AND D4C = '6794' AND D5C = '95251' AND D6C = '95253'
 )
 SELECT
     cod_ibge,
@@ -77,8 +81,10 @@ GROUP BY cod_ibge;
 
 -- -----------------------------------------------------------------------------
 -- Anatel: acessos de banda larga fixa, 2025 e 2026, em formato longo
--- Uma linha por (provedor, município, características, mês). Guarda TODOS os tipos
--- de produto: o filtro 'INTERNET' é feito nos indicadores (02_indicadores.sql).
+-- SEM chave única: a mesma combinação de provedor, município, características e mês
+-- pode aparecer em mais de uma linha. Sempre agregar com sum(acessos); nunca usar
+-- essas colunas como chave de join. Guarda TODOS os tipos de produto: o filtro
+-- 'INTERNET' é feito nos indicadores (02_indicadores.sql).
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE TABLE clean_acessos AS
 WITH
@@ -110,10 +116,11 @@ acessos_2026 AS (
     ON COLUMNS('^\d{4}-\d{2}$')
     INTO NAME mes VALUE acessos
 ),
--- Os dois anos têm as mesmas 13 colunas descritivas (docs/notas_dados.md, seção 4).
+-- BY NAME junta as colunas pelo nome, não pela posição: se a ordem das colunas mudar
+-- em um dos arquivos, as colunas de texto não se misturam em silêncio.
 acessos AS (
     SELECT * FROM acessos_2025
-    UNION ALL
+    UNION ALL BY NAME
     SELECT * FROM acessos_2026
 )
 SELECT
@@ -123,14 +130,16 @@ SELECT
     "CNPJ"                            AS cnpj,
     "Empresa"                         AS empresa,
     "Grupo Econômico"                 AS grupo_economico,  -- vale por linha e mês (muda com fusões)
-    "Grupo Econômico" = 'TELEFONICA'  AS is_vivo,     -- Telefônica = Vivo
+    coalesce("Grupo Econômico" = 'TELEFONICA', false) AS is_vivo,  -- Telefônica = Vivo; grupo NULL = false
     "Porte da Prestadora"             AS porte_prestadora,
     "Tipo de Pessoa"                  AS tipo_pessoa,
     "Tipo de Produto"                 AS tipo_produto,
     "Meio de Acesso"                  AS meio_acesso,      -- define fibra e satélite
     "Tecnologia"                      AS tecnologia,
     "Faixa de Velocidade"             AS faixa_velocidade,
-    acessos
+    -- O tipo dos meses vem da auto-detecção do read_csv. O CAST garante BIGINT e,
+    -- se vier algo que não é número, falha com erro em vez de virar NULL.
+    CAST(acessos AS BIGINT)           AS acessos
 FROM acessos;
 
 
@@ -143,4 +152,6 @@ SELECT
     make_date("Ano", "Mês", 1)  AS mes,
     "Acessos"                   AS acessos
 FROM read_csv('data/raw/anatel/Acessos_Banda_Larga_Fixa_Total.csv',
-              delim = ';', header = true);
+              delim = ';', header = true,
+              -- tipos declarados: é a tabela usada para validar as outras
+              types = {'Ano': 'INTEGER', 'Mês': 'INTEGER', 'Acessos': 'BIGINT'});
