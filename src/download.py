@@ -3,10 +3,16 @@
 Uso, a partir da raiz do projeto e com o venv ativo:
     python -m src.download
 
-O script é idempotente: arquivos que já existem em data/raw/ não são baixados de novo.
+Depois dos downloads, extrai do ZIP da Anatel só os arquivos usados pela pipeline
+para data/raw/anatel/ (o DuckDB não lê CSV de dentro de um ZIP).
+
+O script é idempotente: arquivos que já existem não são baixados nem extraídos de novo.
 Para forçar um novo download, apague o arquivo em data/raw/ e rode outra vez.
+Para atualizar a Anatel (o ZIP muda todo mês), apague o ZIP e a pasta data/raw/anatel/.
 """
 
+import shutil
+import zipfile
 from pathlib import Path
 
 import requests
@@ -46,6 +52,18 @@ FONTES = [
         "censo2022_t10295_renda_per_capita.json",
         "https://apisidra.ibge.gov.br/values/t/10295/n6/all/v/13431,13534/p/2022/c2/6794/c86/95251/c58/95253",
     ),
+]
+
+# Arquivos extraídos do ZIP da Anatel. Formato "_Colunas": uma coluna por mês
+# (o DuckDB transforma em uma linha por mês com UNPIVOT). 2025 entra por causa do
+# crescimento em 12 meses; o Total serve para validar as somas.
+ANATEL_ZIP = RAW_DIR / "acessos_banda_larga_fixa.zip"
+ANATEL_DIR = RAW_DIR / "anatel"
+ARQUIVOS_ANATEL = [
+    "Acessos_Banda_Larga_Fixa_2025_Colunas.csv",
+    "Acessos_Banda_Larga_Fixa_2026_Colunas.csv",
+    "Acessos_Banda_Larga_Fixa_Total.csv",
+    "Densidades.pdf",
 ]
 
 
@@ -89,10 +107,30 @@ def baixar(url: str, destino: Path) -> None:
     print(f"[ok] {destino.name} ({formatar_tamanho(baixado)})")
 
 
+def extrair(zip_path: Path, nomes: list[str], destino_dir: Path) -> None:
+    """Extrai de `zip_path` só os arquivos em `nomes`, sem extrair de novo o que já existe."""
+    destino_dir.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(zip_path) as z:
+        for nome in nomes:
+            destino = destino_dir / nome
+            if destino.exists():
+                print(f"[pula] {nome} já extraído")
+                continue
+
+            # Mesma proteção do download: grava em .part e só renomeia no final.
+            temporario = destino.with_name(nome + ".part")
+            print(f"[extrai] {nome}")
+            with z.open(nome) as origem, open(temporario, "wb") as arquivo:
+                shutil.copyfileobj(origem, arquivo, CHUNK_SIZE)  # copia em pedaços de 1 MB
+            temporario.replace(destino)
+            print(f"[ok] {nome} ({formatar_tamanho(destino.stat().st_size)})")
+
+
 def main() -> None:
     RAW_DIR.mkdir(parents=True, exist_ok=True)
     for nome, url in FONTES:
         baixar(url, RAW_DIR / nome)
+    extrair(ANATEL_ZIP, ARQUIVOS_ANATEL, ANATEL_DIR)
     print(f"Pronto. Arquivos em {RAW_DIR}")
 
 
