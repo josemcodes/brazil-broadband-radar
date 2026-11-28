@@ -23,8 +23,8 @@ Regra geral: uma etapa por vez, um arquivo por vez, commit ao fim de cada etapa.
 
 ### Etapa 1: Download (2 h)
 - [ ] `src/download.py` baixa o ZIP de banda larga fixa da Anatel e o glossário para `data/raw/`
-- [ ] Baixa a planilha de estimativas de população 2025 do IBGE
-- [ ] Tabelas do Censo 2022 (domicílios, urbano/rural, renda): localizar no SIDRA; se não der para baixar por script, baixar manualmente e anotar o número da tabela no README
+- [ ] Baixa a planilha de estimativas de população 2026 do IBGE
+- [ ] Tabelas do Censo 2022 (domicílios, urbano/rural, renda): localizar no SIDRA; se não der para baixar por script, baixar manualmente e anotar o número da tabela no CLAUDE.md (o README copia na Etapa 8)
 - [ ] O script não baixa de novo o que já existe (idempotente) e mostra o progresso
 
 **Pronto quando:** `python -m src.download` deixa todos os arquivos em `data/raw/`.

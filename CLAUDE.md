@@ -67,8 +67,8 @@ Arquitetura em camadas: **raw → clean → gold → app**. Cada etapa deve pode
 | Base | Uso | Onde |
 |---|---|---|
 | Anatel · Acessos de banda larga fixa (ZIP ~1 GB; inclui satélite/Starlink) | Densidade, % fibra, participação, HHI, crescimento, % via satélite | `https://www.anatel.gov.br/dadosabertos/paineis_de_dados/acessos/acessos_banda_larga_fixa.zip` · glossário: `https://www.anatel.gov.br/dadosabertos/PDA/Acessos/SCM/Glossario.pdf` · página: https://www.gov.br/anatel/pt-br/dados/dados-abertos |
-| IBGE · Estimativas de população 2025 | Denominador da densidade | https://www.ibge.gov.br/estatisticas/sociais/populacao/9103-estimativas-de-populacao.html |
-| IBGE · Censo 2022 (domicílios, situação urbana/rural, rendimento domiciliar per capita) | Domicílios urbanos, % rural, poder aquisitivo | SIDRA / portal do Censo 2022 (registrar no README o número de cada tabela usada) |
+| IBGE · Estimativas de população 2026 | Denominador da densidade (mesmo ano dos acessos da Anatel) | `https://ftp.ibge.gov.br/Estimativas_de_Populacao/Estimativas_2026/POP2026_20261029.xlsx` · página: https://www.ibge.gov.br/estatisticas/sociais/populacao/9103-estimativas-de-populacao.html |
+| IBGE · Censo 2022 (domicílios, situação urbana/rural, rendimento domiciliar per capita) | Domicílios urbanos, % rural, poder aquisitivo | API do SIDRA: tabela **9922** (domicílios e moradores por situação Total/Urbana/Rural) e tabela **10295** (renda domiciliar per capita, média e mediana). URLs completas em `src/download.py` |
 | Ipea · geobr | Malha municipal para o mapa | https://github.com/ipeaGIT/geobr |
 
 Chave de junção entre todas as bases: **código IBGE do município (7 dígitos)**.
@@ -118,7 +118,7 @@ Alerta na ficha: **município urbano + % via satélite alta = possível demanda 
 **MVP (até 13/12/2026):** pipeline completa, indicadores, score com dois modos, app (mapa coroplético, filtro por UF, seletor de modo, pesos ajustáveis, ranking, ficha do município), README, deploy no Streamlit Community Cloud.
 
 **Fora do MVP:**
-- V2 (jan/2027): modelo de penetração esperada. Target: acessos por 100 habitantes. Features: renda, domicílios, % rural, densidade demográfica, região. **Nenhuma variável da Vivo nas features.** Espaço para crescer = previsto − real, explicado com SHAP. Clusters e fichas escritas por LLM.
+- V2 (jan/2027): modelo de penetração esperada. Target: acessos por 100 habitantes. Features: renda, domicílios, % rural, densidade demográfica, região. **Nenhuma variável da Vivo nas features.** Espaço para crescer = previsto − real, explicado com SHAP. Clusters e fichas escritas por LLM. Avaliar a tabela 9936 do Censo 2022 (domicílios com conexão à Internet) como medida de demanda. O SIDRA não publica quartis nem Gini da renda per capita por município.
 - V3: previsão de crescimento em 12 meses, cobertura 4G/5G, análise por setor censitário, perguntas em linguagem natural que viram SQL.
 
 ## Ferramentas: subagentes e MCP
