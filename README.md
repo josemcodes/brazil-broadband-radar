@@ -37,7 +37,7 @@ Tudo é feito com **dados públicos e agregados por município**: nenhum dado pe
 
 - **Ranking** dos municípios do modo escolhido, com o score de 0 a 100 e os alertas de qualidade de cada um.
 - **Mapa** coroplético colorido pelo score, com filtro por UF.
-- **Pesos ajustáveis:** cada pilar tem um peso de 0 a 5 (com duas casas decimais). Com todos iguais, o score é o oficial; ao mudar, ranking e mapa se refazem na hora.
+- **Pesos ajustáveis:** três conjuntos de pesos: **iguais** (o score oficial), **definidos pelos dados** (método CRITIC) ou **personalizados**, com cada pilar de 0 a 5 (com duas casas decimais). Ao mudar, ranking e mapa se refazem na hora.
 - **Busca** em qualquer um dos 5.571 municípios. Se o município estiver no outro modo ou fora da UF filtrada, o app explica e leva até ele.
 - **Ficha do município:** os indicadores e **de onde vem cada ponto do score**, pilar por pilar, com a mediana do modo para comparar.
 - **Explicações no próprio app:** os modos, os pesos e as colunas do ranking têm um ícone "?" com o que cada um significa, e os alertas têm uma legenda.
@@ -89,6 +89,7 @@ Pouco. Uma análise de sensibilidade (`python -m src.sensibilidade`) comparou o 
 - **Dobrar o peso de um pilar mexe pouco:** o 1º do Expandir continua em 1º em todos esses cenários.
 - **Tirar um pilar renova o topo:** o top 20 é a ponta de milhares de municípios, e quem chega lá é bom em todos os pilares ao mesmo tempo.
 - **Renda média ou mediana quase não importa** (Spearman de 0,994 e 0,983).
+- **Os pesos definidos pelos dados (CRITIC) confirmam o ranking** (Spearman de 0,989 e 0,986): no Expandir o 1º continua em 1º; no Converter, Tubarão passa Anápolis.
 
 Por isso o top 20 deve ser lido como uma **lista de candidatos fortes**, não como uma ordem exata, e o app deixa cada pessoa ajustar os pesos às suas prioridades.
 
@@ -105,7 +106,7 @@ dados brutos (Anatel, IBGE)  ->  clean (SQL)  ->  indicadores (SQL)  ->  score (
      data/raw/                  01_clean.sql    02_indicadores.sql     03_score.sql    Parquet + GeoJSON
 ```
 
-A limpeza, os indicadores e o score são **SQL no DuckDB**; o Python fica nas bordas (download, leitura da planilha do IBGE, malha do mapa e app). O app lê só os arquivos de `data/gold/`. Um script de checagens (`src/checks.py`, 38 regras) confere cada camada: chaves únicas, somas que batem com o total publicado pela Anatel, participações entre 0 e 1, o sentido de cada pilar do score e se o arquivo do app é idêntico à tabela do banco.
+A limpeza, os indicadores e o score são **SQL no DuckDB**; o Python fica nas bordas (download, leitura da planilha do IBGE, malha do mapa e app). O app lê só os arquivos de `data/gold/`. Um script de checagens (`src/checks.py`, 39 regras) confere cada camada: chaves únicas, somas que batem com o total publicado pela Anatel, participações entre 0 e 1, o sentido de cada pilar do score e se o arquivo do app é idêntico à tabela do banco.
 
 ### Acessos: mediana de 3 meses
 
@@ -139,7 +140,29 @@ Cada pilar mede uma coisa só, para que o tamanho do município e a falta de int
 1. Cada indicador vira **percentil** (de 0 a 1) **dentro do seu modo**, já no sentido em que 1 é a melhor oportunidade. O percentil põe reais, HHI e acessos por habitante na mesma escala e impede que valores extremos distorçam a nota. Dentro do modo porque a mediana de domicílios urbanos é 38.084 no Converter e 2.185 no Expandir.
 2. **Score = média dos percentis × 100**, com **pesos iguais** (25% por pilar no Expandir, 20% no Converter). No app, os pesos são ajustáveis.
 
-**Por que pesos iguais, e não um modelo para "aprender" os pesos:** um modelo precisaria de um gabarito do que é uma boa oportunidade (por exemplo, a adesão real da Vivo depois de levar fibra a cada município), e esse dado não é público. Sem gabarito, pesos iguais são a escolha mais transparente; a análise de sensibilidade mostra o quanto o ranking depende deles, e o app deixa cada pessoa escolher os seus.
+### Pesos: iguais, definidos pelos dados ou personalizados
+
+**Por que não um modelo para "aprender" os pesos (testado).** Um modelo precisa de um alvo que diga "aqui era uma boa oportunidade". Testei o que existe nos dados públicos: o crescimento de 2025 para 2026, previsto a partir dos pilares de 2025, com validação cruzada.
+
+| Alvo (por 100 domicílios) | R² | Leitura |
+|---|---|---|
+| Novos acessos (Expandir / Converter) | 0,02 / −0,01 | os pilares não preveem o crescimento |
+| Novos acessos de fibra (Expandir) | 0,004 | idem |
+| Novos acessos de fibra da Vivo (Converter) | 0,31 | há sinal, mas com o sentido invertido |
+
+No único alvo com sinal, a Vivo cresceu **onde já era forte**: pesos aprendidos dele puniriam o espaço de conversão, ou seja, mediriam a estratégia passada da Vivo, não a oportunidade. Com dados públicos, não há alvo que justifique pesos aprendidos.
+
+**Pesos definidos pelos dados: CRITIC.** Sem alvo, o app oferece, como opção, pesos tirados da estrutura dos próprios dados (`src/pesos.py`): peso = desvio-padrão do indicador × soma de (1 − correlação com os outros). Pesa mais o pilar que **varia mais** entre os municípios e que **repete menos** os outros. Antes do cálculo, cada indicador é tratado conforme a sua distribuição: log nos domicílios urbanos (assimetria de 16, o maior município tem 164 vezes a mediana) e na renda; densidade, HHI e participação da Vivo ficam como estão.
+
+| Pilar | Iguais | CRITIC Expandir | CRITIC Converter |
+|---|---|---|---|
+| Demanda | 25% / 20% | 20,6% | 18,1% |
+| Saturação | 25% / 20% | 28,7% | 19,2% |
+| Poder aquisitivo | 25% / 20% | 28,8% | 21,1% |
+| Concorrência | 25% / 20% | 22,0% | 17,0% |
+| Espaço de conversão | – / 20% | – | 24,6% |
+
+O score oficial continua com pesos iguais, a escolha mais transparente; o CRITIC é uma visão alternativa, e os pesos personalizados deixam cada pessoa testar as suas prioridades.
 
 ### Alertas
 
@@ -201,7 +224,8 @@ pip install -r requirements.txt
 python -m src.download          # baixa as bases para data/raw/ (o ZIP da Anatel tem ~1 GB)
 python -m src.build             # roda os SQL no DuckDB e gera data/gold/municipios.parquet
 python -m src.malha             # gera data/gold/malha_municipios.geojson (uma vez)
-python -m src.checks            # roda as 38 checagens de qualidade
+python -m src.pesos             # gera data/gold/pesos_critic.json (pesos definidos pelos dados)
+python -m src.checks            # roda as 39 checagens de qualidade
 python -m src.sensibilidade     # análise de sensibilidade e explicação do 1º colocado
 ```
 
@@ -233,7 +257,6 @@ O projeto foi feito com o **Claude Code** (assistente de programação da Anthro
 ## Próximos passos
 
 - **Modelo de penetração esperada (V2):** prever quanta internet um município deveria ter, dada a renda, os domicílios, o % rural e a região, sem nenhuma variável da Vivo, e usar "previsto − real" como espaço para crescer, explicado com SHAP. Avaliar a tabela 9936 do Censo 2022 (domicílios com internet) como referência independente para separar sub-declaração de falta real de internet.
-- **Experimentar um modelo para os pesos** e comparar com os pesos iguais e com o que o app mostra.
 - **Média geométrica** como cenário da análise de sensibilidade, para medir o efeito de penalizar municípios desequilibrados.
 - **Malha com topologia compartilhada**, sem frestas nas divisas.
 - **V3:** previsão de crescimento em 12 meses, cobertura 4G/5G, análise por setor censitário e perguntas em linguagem natural que viram SQL.
@@ -253,11 +276,12 @@ radar-conectividade/
 │   ├── download.py           # baixa as bases para data/raw/
 │   ├── build.py              # roda os SQL no DuckDB e gera data/gold/
 │   ├── malha.py              # malha municipal simplificada para o mapa
-│   ├── checks.py             # 38 checagens de qualidade
+│   ├── pesos.py              # pesos definidos pelos dados (CRITIC)
+│   ├── checks.py             # 39 checagens de qualidade
 │   └── sensibilidade.py      # análise de sensibilidade do score
 ├── data/
 │   ├── raw/                  # dados brutos (fora do Git)
-│   └── gold/                 # municipios.parquet e malha_municipios.geojson
+│   └── gold/                 # municipios.parquet, malha_municipios.geojson e pesos_critic.json
 ├── docs/notas_dados.md       # caderno de bordo: o que foi verificado, decidido e medido
 ├── requirements.txt
 └── CLAUDE.md                 # instruções do projeto para o assistente de IA

@@ -437,6 +437,16 @@ CHECAGENS_INDICADORES = [
 MIN_VIVO_FIBRA_CONVERTER = 100
 GOLD_PARQUET = "data/gold/municipios.parquet"
 GOLD_MALHA = "data/gold/malha_municipios.geojson"  # gerado por python -m src.malha
+GOLD_PESOS = "data/gold/pesos_critic.json"         # gerado por python -m src.pesos
+
+# Pilares de cada modo (os mesmos do 03_score.sql e do app), em forma de VALUES do SQL.
+PILARES_ESPERADOS = {
+    "Expandir": ["demanda", "saturacao", "renda", "concorrencia"],
+    "Converter": ["demanda", "saturacao", "renda", "concorrencia", "conversao"],
+}
+VALORES_PILARES_ESPERADOS = ", ".join(
+    f"('{modo}', '{pilar}')" for modo, pilares in PILARES_ESPERADOS.items() for pilar in pilares
+)
 
 CHECAGENS_SCORE = [
     checar_codigo_ibge("score"),
@@ -603,6 +613,38 @@ CHECAGENS_SCORE = [
             UNION ALL
             (SELECT 'só na tabela score', cod_ibge
              FROM (SELECT cod_ibge FROM score EXCEPT ALL SELECT cod_ibge FROM codigos))
+        """,
+    ),
+    Checagem(
+        nome="gold: pesos CRITIC com os pilares de cada modo, todos > 0 e somando 1",
+        porque="o app oferece esses pesos como opção; pilar faltando ou soma diferente de 1 mudaria o score",
+        # read_text lê o arquivo inteiro como texto; ::JSON o transforma num valor JSON.
+        # json_keys lista os pilares gravados em cada modo, e o peso é lido pelo caminho
+        # '$.Modo.pilar'. Se o arquivo não existir, a consulta não roda e conta como falha.
+        sql=f"""
+            WITH arquivo AS (SELECT content::JSON AS j FROM read_text('{GOLD_PESOS}')),
+            esperado AS (
+                SELECT * FROM (VALUES {VALORES_PILARES_ESPERADOS}) AS v(modo, pilar)
+            ),
+            lido AS (
+                SELECT m.modo, unnest(json_keys(a.j -> m.modo)) AS pilar, a.j
+                FROM arquivo AS a, (VALUES ('Expandir'), ('Converter')) AS m(modo)
+            ),
+            pesos AS (
+                SELECT modo, pilar,
+                       CAST(json_extract_string(j, '$.' || modo || '.' || pilar) AS DOUBLE) AS peso
+                FROM lido
+            )
+            (SELECT 'pilar faltando' AS problema, modo, pilar, NULL AS valor
+             FROM (SELECT modo, pilar FROM esperado EXCEPT SELECT modo, pilar FROM pesos))
+            UNION ALL
+            (SELECT 'pilar a mais', modo, pilar, NULL
+             FROM (SELECT modo, pilar FROM pesos EXCEPT SELECT modo, pilar FROM esperado))
+            UNION ALL
+            (SELECT 'peso nulo ou <= 0', modo, pilar, peso FROM pesos WHERE peso IS NULL OR peso <= 0)
+            UNION ALL
+            (SELECT 'soma diferente de 1', modo, NULL, sum(peso)
+             FROM pesos GROUP BY modo HAVING abs(sum(peso) - 1) > 1e-9)
         """,
     ),
 ]

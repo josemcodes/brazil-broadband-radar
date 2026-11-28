@@ -3,7 +3,7 @@
 Caderno da Etapa 2 (Exploração). Registra o que foi **verificado** nos arquivos, o que foi **decidido** e o que ainda está **em aberto**.
 Regra: só entram números vistos em saídas reais; hipóteses e propostas ficam marcadas como tal.
 
-**Status (28/11/2026):** Etapas 2 a 6 concluídas. Etapa 6: score pronto (`sql/03_score.sql`, `data/gold/municipios.parquet`), com os acessos como **mediana de 3 meses** (seção 1); resultados, explicação dos 1º colocados e análise de sensibilidade na seção 12. Etapa 7: app pronto (`app/streamlit_app.py`) e malha municipal em `data/gold/malha_municipios.geojson` (seção 13). `src/checks.py` com 38 checagens passando.
+**Status (28/11/2026):** Etapas 2 a 6 concluídas. Etapa 6: score pronto (`sql/03_score.sql`, `data/gold/municipios.parquet`), com os acessos como **mediana de 3 meses** (seção 1); resultados, explicação dos 1º colocados e análise de sensibilidade na seção 12. Etapa 7: app pronto (`app/streamlit_app.py`) e malha municipal em `data/gold/malha_municipios.geojson` (seção 13). Etapa 8 em andamento: README escrito; pesos definidos pelos dados (CRITIC) como opção no app (seção 14). `src/checks.py` com 39 checagens passando.
 
 ---
 
@@ -266,8 +266,8 @@ Vindas das revisões do `sql/01_clean.sql` e do `sql/02_indicadores.sql` pelo su
 
 ## 11. Próximos passos
 
-1. Etapa 7: marcar no PLANO (e o item da análise de sensibilidade da Etapa 6, que ficou desmarcado) e fazer o commit.
-2. Etapa 8: README (em português, com resumo em inglês: decisão do José em 28/11/2026) e deploy no Streamlit Community Cloud. O README deve explicar as limitações registradas aqui: densidade por habitante ≠ densidade oficial da Anatel, acesso ≠ cobertura, mediana de 3 meses e seus limites, alertas, score compensatório, frestas da malha simplificada.
+1. Etapa 8: prints do app no README, deploy no Streamlit Community Cloud, link no README, marcar no PLANO e commit.
+2. Etapa 8 (registro): README (em português, com resumo em inglês: decisão do José em 28/11/2026) e deploy no Streamlit Community Cloud. O README deve explicar as limitações registradas aqui: densidade por habitante ≠ densidade oficial da Anatel, acesso ≠ cobertura, mediana de 3 meses e seus limites, alertas, score compensatório, frestas da malha simplificada.
 
 ---
 
@@ -385,3 +385,60 @@ O score soma os pilares: um ponto forte compensa um ponto fraco, e o modelo não
 Medido nos 5.570 municípios com score: saturação × concorrência têm correlação de −0,05 (Expandir) e 0,18 (Converter), e discordam muito (percentis a mais de 0,5 de distância) em 26,5% e 21,3% dos municípios, perto dos ~25% esperados se fossem independentes. **Não se anulam de forma sistemática.** O par que se anula de verdade é saturação × renda (−0,59 / −0,60; discordam muito em ~42%), já registrado na seção 1 como tensão real.
 
 Alternativa não adotada: média geométrica, que penaliza o desequilíbrio. Pode virar um cenário do `src/sensibilidade.py` no futuro.
+
+### Melhorias no app depois da Etapa 7 (pedidas pelo José ao usar o app)
+
+- **Explicações:** ícone "?" no modo, nos pesos, nas colunas do ranking, no título do mapa e na "Fibra" da ficha; alertas com o mesmo nome e ícone em todo lugar (⚠️ / 🛰️) e uma legenda "O que significam os alertas?".
+- **Layout:** ranking e mapa lado a lado, com a mesma altura; colunas Posição e UF estreitas; zoom do mapa recalculado para o quadro (largura em px e altura na projeção de Mercator); título "Mapa de oportunidades" (é um mapa coroplético, não um heatmap).
+- **Intervalo do ranking:** barra com duas pontas (padrão 1º a 30º) e caixas De / Até; cada combinação de modo e UF guarda o seu intervalo.
+- **Barras:** score e percentis com `color="auto"` (verde acima da metade da escala, vermelho abaixo).
+- **Ficha:** resumo "O que o score quer dizer", montado por regras (pilar com percentil ≥ 0,7 a favor, ≤ 0,3 contra; leitura do tipo de oportunidade pela saturação). Testado nos 5.570 municípios: corrigidos o "entre os 100% melhores" do último colocado (na metade de baixo, conta-se a partir do fim) e a leitura de oportunidade no fim do ranking (só na metade de cima).
+- **Correção de erro:** AC e mais uma UF não têm município no Converter; a tabela ficava vazia e o mapa quebrava. Agora o app avisa e para.
+- **Estudo de caso:** cabeçalho e rodapé apresentam o projeto como estudo de caso com dados públicos, com a Vivo como operadora de referência e sem vínculo com ela (mesmo tom do README).
+
+---
+
+## 14. Pesos definidos pelos dados (CRITIC)
+
+Pedido do José (28/11/2026): uma opção no app com pesos definidos pelos dados, em vez de só pesos iguais ou escolhidos à mão. Implementado em `src/pesos.py` → `data/gold/pesos_critic.json`; no app, o seletor "Conjunto de pesos: Iguais (oficial) / Definidos pelos dados (CRITIC) / Personalizados".
+
+### Natureza de cada indicador (Expandir / Converter)
+
+| Indicador | Escala | Assimetria | Máx ÷ mediana | Tratamento para os pesos |
+|---|---|---|---|---|
+| Domicílios urbanos | 81 a 4,3 milhões | 16,0 / 12,0 | 164× / 113× | log (assimetria 0,34 / 0,75) |
+| Densidade | 0,07 a 88 | 0,78 / 0,47 | 5× / 2× | nenhuma (o log piora: −0,96 / −0,88) |
+| Renda per capita média | R$ 289 a 4.300 | 0,84 / 1,36 | 3× / 2,5× | log (0,05 / 0,24) |
+| HHI | 609 a 10.000 | 0,75 / 1,17 | 2,3× / 2,9× | nenhuma |
+| Participação da Vivo | só Converter, 0,7% a 55% | – / 1,13 | – / 4,4× | nenhuma (no Expandir, 70% são zero) |
+
+Depois do tratamento: corte nos percentis 1 e 99 e reescala para 0–1 no sentido "1 = melhor". O score continua usando os percentis; o tratamento serve só para o cálculo dos pesos, porque o CRITIC precisa da dispersão real dos valores (um percentil tem sempre a mesma dispersão).
+
+### Por que não um modelo treinado (testado)
+
+Alvo = o que aconteceu de 2025 para 2026; entrada = os pilares de 2025 (densidade, HHI e participação da Vivo de jul–set/2025, mais Censo), para evitar vazamento; sem os municípios com alerta de queda ou sub-declaração; alvo cortado nos percentis 1 e 99; regressão linear sobre os percentis; R² por validação cruzada em 5 partes.
+
+| Modo | Alvo (por 100 domicílios) | R² | Leitura |
+|---|---|---|---|
+| Expandir | novos acessos | 0,020 | os pilares não preveem o crescimento |
+| Expandir | novos acessos de fibra | 0,004 | idem |
+| Converter | novos acessos | −0,014 | idem |
+| Converter | novos acessos de fibra da Vivo | 0,305 | há sinal, mas com o sentido invertido |
+
+No único alvo com sinal, a Vivo cresceu onde já era forte (correlação de −0,52 com o espaço de conversão; −0,22 com a saturação). Pesos aprendidos dele puniriam o espaço de conversão, o oposto da pergunta do modo Converter: o alvo mede a estratégia passada da Vivo, não a oportunidade. **Conclusão: com dados públicos, não há alvo que justifique pesos aprendidos.** O lugar de um modelo treinado continua sendo a V2 (penetração esperada).
+
+### CRITIC e a alternativa rejeitada
+
+CRITIC: peso = desvio-padrão do indicador normalizado × soma de (1 − correlação com os outros), reescalado para somar 1. Pesa mais quem varia mais e repete menos os outros. Correlação forte só entre densidade e renda (−0,58 / −0,55), por isso as duas ganham peso.
+
+| Pilar | Iguais | CRITIC Expandir | CRITIC Converter | Entropia Expandir | Entropia Converter |
+|---|---|---|---|---|---|
+| Demanda | 25 / 20% | 20,6% | 18,1% | 27,7% | 33,2% |
+| Saturação | 25 / 20% | 28,7% | 19,2% | 16,4% | 13,1% |
+| Renda | 25 / 20% | 28,8% | 21,1% | 34,0% | 24,7% |
+| Concorrência | 25 / 20% | 22,0% | 17,0% | 21,9% | 12,4% |
+| Espaço de conversão | – / 20% | – | 24,6% | – | 16,5% |
+
+No `src/sensibilidade.py`, o cenário "pesos CRITIC (dados)" dá Spearman de 0,989 no Expandir (top 20: 16 mantidos; o 1º continua em 1º) e 0,986 no Converter (18 de 22 mantidos; Anápolis vai para 2º e Tubarão para 1º). A Entropia (peso pela desigualdade da distribuição) foi rejeitada: é muito sensível à transformação e mudou mais o ranking (Spearman 0,94 / 0,90; novo 1º do Converter: Goiânia).
+
+No app, os pesos CRITIC entram multiplicados pelo número de pilares (escala dos pesos iguais = 1,00 cada: no Expandir, 0,82 / 1,15 / 1,15 / 0,88) e arredondados para o passo de 0,01 dos controles; o peso efetivo pode diferir do JSON em até ~0,1 ponto percentual. Checagem nova (39ª): o JSON tem os pilares de cada modo, pesos > 0 e soma 1.

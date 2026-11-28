@@ -46,7 +46,7 @@ O José está aprendendo e quer entender cada linha, não só ter código funcio
 radar-conectividade/
 ├── data/
 │   ├── raw/          # ZIP e CSVs brutos (NUNCA vai para o Git)
-│   └── gold/         # municipios.parquet e malha_municipios.geojson (vão para o Git; o app lê só daqui)
+│   └── gold/         # municipios.parquet, malha_municipios.geojson e pesos_critic.json (vão para o Git; o app lê só daqui)
 ├── sql/
 │   ├── 01_clean.sql
 │   ├── 02_indicadores.sql
@@ -55,6 +55,7 @@ radar-conectividade/
 │   ├── download.py   # baixa as bases para data/raw
 │   ├── build.py      # roda os SQLs no DuckDB e gera data/gold
 │   ├── malha.py      # baixa e simplifica a malha municipal para data/gold
+│   ├── pesos.py      # pesos definidos pelos dados (CRITIC) para data/gold
 │   ├── checks.py     # checagens de qualidade
 │   └── sensibilidade.py  # análise de sensibilidade do score (só lê o gold)
 ├── app/
@@ -119,6 +120,7 @@ Os alertas marcam, não excluem; os cortes ficam na CTE `regras` do `sql/03_scor
 - Sentido: mais domicílios urbanos, menos densidade, mais renda e HHI menor são melhores nos dois modos. No Converter entra um quinto pilar, o **espaço de conversão** (participação da Vivo menor é melhor). A presença da Vivo pesa de forma oposta nos dois modos porque define quem está em cada um.
 - Score = média dos percentis × 100.
 - **Começar com pesos iguais entre os pilares.** Depois fazer **análise de sensibilidade**: comparar rankings com pesos diferentes usando correlação de Spearman e documentar o resultado.
+- O score oficial usa pesos iguais. O app oferece também **pesos definidos pelos dados (método CRITIC**, `src/pesos.py`): pesa mais o pilar que varia mais e repete menos os outros. Não há alvo público para "aprender" pesos com um modelo: o teste está em `docs/notas_dados.md`, seção 14.
 - Nada de caixa-preta no MVP: cada ponto do score precisa ser explicável.
 
 ## Checagens de qualidade (src/checks.py)
@@ -168,6 +170,7 @@ No final, o README deve ter uma seção "Como usei IA no projeto" descrevendo os
 python -m src.download          # baixa as bases para data/raw
 python -m src.build             # gera data/gold/municipios.parquet
 python -m src.malha             # gera data/gold/malha_municipios.geojson (só precisa rodar uma vez)
+python -m src.pesos             # gera data/gold/pesos_critic.json (rodar de novo depois do build)
 python -m src.checks            # roda as checagens de qualidade
 python -m src.sensibilidade     # análise de sensibilidade do score e explicação do 1º colocado
 streamlit run app/streamlit_app.py

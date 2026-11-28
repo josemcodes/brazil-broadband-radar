@@ -24,6 +24,7 @@ import streamlit as st
 ROOT = Path(__file__).resolve().parents[1]
 GOLD_PARQUET = ROOT / "data" / "gold" / "municipios.parquet"
 GOLD_MALHA = ROOT / "data" / "gold" / "malha_municipios.geojson"  # gerado por python -m src.malha
+GOLD_PESOS = ROOT / "data" / "gold" / "pesos_critic.json"         # gerado por python -m src.pesos
 
 # Tamanho do quadro do mapa, para calcular o zoom que enquadra a área. A altura é a
 # definida no layout; a largura é uma estimativa da coluna da direita numa tela comum
@@ -152,8 +153,48 @@ def copiar_valor(origem: str, destino: str) -> None:
     Cada pilar tem dois controles para o mesmo peso. O st.session_state guarda o
     valor de cada controle pela sua key; quando um muda, este callback roda ANTES
     da nova execução do script e iguala o outro, para os dois mostrarem o mesmo número.
+    Mexer à mão num peso troca o conjunto para "Personalizados".
     """
     st.session_state[destino] = st.session_state[origem]
+    st.session_state["conjunto_pesos"] = CONJUNTO_PERSONALIZADO
+
+
+# Conjuntos de pesos que o usuário pode escolher na barra lateral.
+CONJUNTO_IGUAIS = "Iguais (oficial)"
+CONJUNTO_CRITIC = "Definidos pelos dados (CRITIC)"
+CONJUNTO_PERSONALIZADO = "Personalizados"
+
+
+@st.cache_data
+def carregar_pesos_critic() -> dict | None:
+    """Lê os pesos CRITIC (gerados por python -m src.pesos). None se o arquivo não existir."""
+    if not GOLD_PESOS.exists():
+        return None
+    with open(GOLD_PESOS, encoding="utf-8") as arquivo:
+        return json.load(arquivo)
+
+
+def pesos_do_conjunto(conjunto: str, modo: str) -> dict[str, float]:
+    """Valores dos controles para um conjunto, na escala dos controles (iguais = 1,00 cada).
+
+    Os pesos CRITIC somam 1 (ex.: 0,206 + 0,287 + 0,288 + 0,220). Multiplicados pelo
+    número de pilares, ficam na mesma escala dos pesos iguais (0,82 / 1,15 / 1,15 / 0,88
+    contra 1,00 cada), e o controle de 0 a 5 continua fazendo sentido. Os controles têm
+    passo de 0,01, por isso o valor é arredondado: o peso efetivo pode diferir do JSON em
+    até cerca de 0,1 ponto percentual.
+    """
+    pilares = PILARES_POR_MODO[modo]
+    if conjunto == CONJUNTO_CRITIC:
+        critic = carregar_pesos_critic()[modo]
+        return {p: round(critic[p] * len(pilares), 2) for p in pilares}
+    return {p: PESO_PADRAO for p in pilares}
+
+
+def aplicar_pesos(valores: dict[str, float]) -> None:
+    """Escreve os valores nos dois controles de cada pilar (deslizante e caixa)."""
+    for p, valor in valores.items():
+        st.session_state[f"peso_{p}"] = valor
+        st.session_state[f"caixa_{p}"] = valor
 
 
 INTERVALO_PADRAO = (1, 30)
@@ -174,12 +215,6 @@ def intervalo_das_caixas(chave: str) -> None:
         st.session_state[f"de_{chave}"], st.session_state[f"ate_{chave}"] = inicio, fim
     st.session_state[f"barra_{chave}"] = (inicio, fim)
 
-
-def restaurar_pesos() -> None:
-    """Callback do botão: volta todos os pesos para o padrão (pesos iguais = score oficial)."""
-    for p in PILARES:
-        st.session_state[f"peso_{p}"] = PESO_PADRAO
-        st.session_state[f"caixa_{p}"] = PESO_PADRAO
 
 
 TODAS_UFS = "Brasil (todas)"
@@ -352,14 +387,41 @@ with st.sidebar:
     uf = st.selectbox("UF", [TODAS_UFS] + ufs, key="uf")
 
     st.subheader("Peso de cada pilar")
+
+    # Conjunto de pesos: iguais (o score oficial), CRITIC (definidos pelos dados) ou
+    # personalizados (o que o usuário ajustar). Se o JSON do CRITIC não existir, a
+    # opção some e um aviso explica como gerá-lo.
+    tem_critic = carregar_pesos_critic() is not None
+    conjuntos = [CONJUNTO_IGUAIS] + ([CONJUNTO_CRITIC] if tem_critic else []) + [CONJUNTO_PERSONALIZADO]
+    st.session_state.setdefault("conjunto_pesos", CONJUNTO_IGUAIS)
+    if st.session_state["conjunto_pesos"] not in conjuntos:   # ex.: o JSON sumiu depois de escolhido
+        st.session_state["conjunto_pesos"] = CONJUNTO_IGUAIS
+    conjunto = st.radio(
+        "Conjunto de pesos", conjuntos, key="conjunto_pesos",
+        help=(
+            "**Iguais:** todos os pilares pesam o mesmo; é o score oficial.\n\n"
+            "**Definidos pelos dados (CRITIC):** pesa mais o pilar que varia mais entre os "
+            "municípios (ajuda a separá-los) e que repete menos os outros (traz informação "
+            "nova). Calculado só a partir dos dados, sem opinião.\n\n"
+            "**Personalizados:** mexer em qualquer peso abaixo leva para cá."
+        ),
+    )
+    if not tem_critic:
+        st.caption("Pesos CRITIC indisponíveis: rode python -m src.pesos.")
+
+    # Iguais e CRITIC definem os controles. Isto roda ANTES de os controles serem
+    # desenhados, então pode escrever no session_state; e roda a cada execução, para
+    # que, ao trocar de modo, os controles recebam os pesos daquele modo.
+    if conjunto != CONJUNTO_PERSONALIZADO:
+        aplicar_pesos(pesos_do_conjunto(conjunto, modo))
+
     st.caption(
-        "Arraste ou digite o peso (de 0 a 5, com 2 casas). Peso 0 tira o pilar do score. "
-        "Com todos iguais, o score é o oficial."
+        "Arraste ou digite o peso (de 0 a 5, com 2 casas). Peso 0 tira o pilar do score."
     )
     pesos = {}
     for p in PILARES_POR_MODO[modo]:
         # Valor inicial pelo session_state (e não pelo argumento value=), porque o
-        # mesmo peso é escrito por dois controles e pelo botão de restaurar.
+        # mesmo peso é escrito por dois controles e pelo seletor de conjunto.
         st.session_state.setdefault(f"peso_{p}", PESO_PADRAO)
         st.session_state.setdefault(f"caixa_{p}", PESO_PADRAO)
         st.slider(
@@ -373,7 +435,6 @@ with st.sidebar:
             label_visibility="collapsed",   # o rótulo já aparece no controle de cima
         )
         pesos[p] = st.session_state[f"peso_{p}"]
-    st.button("Restaurar pesos iguais", on_click=restaurar_pesos)
 
     # Intervalo do ranking: uma barra com duas pontas (início e fim) e, embaixo, duas
     # caixas para digitar. O máximo é o número de municípios da lista atual (modo e UF),
@@ -428,7 +489,7 @@ st.markdown(f"**Modo {modo}.** {DESCRICAO_MODO[modo]}")
 
 peso_total = sum(pesos.values())
 st.caption(
-    "Peso efetivo: "
+    f"Pesos: {conjunto}. Peso efetivo: "
     + " · ".join(f"{PILARES[p][1].split(':')[0]} {br(f'{peso / peso_total:.1%}')}" for p, peso in pesos.items())
     + ". O score vai de 0 a 100 e só compara municípios do mesmo modo."
 )

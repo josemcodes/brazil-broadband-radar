@@ -14,6 +14,7 @@ Lê só o arquivo gold (o mesmo que o app vai ler). Não escreve nada: não faz
 parte da pipeline e não muda o score oficial.
 """
 
+import json
 from pathlib import Path
 
 import duckdb
@@ -22,6 +23,7 @@ from src.checks import imprimir_tabela  # mesma tabela de texto do checks.py
 
 ROOT = Path(__file__).resolve().parents[1]
 GOLD_PARQUET = ROOT / "data" / "gold" / "municipios.parquet"
+GOLD_PESOS = ROOT / "data" / "gold" / "pesos_critic.json"  # gerado por python -m src.pesos (opcional)
 
 # Pilar -> coluna de percentil no arquivo gold. 'conversao' só existe no Converter.
 PILARES = {
@@ -186,6 +188,19 @@ def main() -> None:
             if modo == "Expandir" and "conversao" in nome:
                 continue
             resultados[modo].append((nome, spearman, f"{mantidos} de {top20}", pos_1o))
+
+    # Cenário com os pesos definidos pelos dados (python -m src.pesos). Os pesos CRITIC
+    # são diferentes em cada modo, então cada modo tem a sua expressão, e de cada
+    # comparação só se aproveita a linha do próprio modo.
+    if GOLD_PESOS.exists():
+        critic = json.loads(GOLD_PESOS.read_text(encoding="utf-8"))
+        for modo in ("Expandir", "Converter"):
+            pesos = {"conversao": 0.0, **critic[modo]}   # no Expandir, 'conversao' não entra
+            for m, spearman, mantidos, top20, pos_1o in comparar(con, expressao_score(pesos, "p_renda")):
+                if m == modo:
+                    resultados[modo].append(
+                        ("pesos CRITIC (dados)", spearman, f"{mantidos} de {top20}", pos_1o)
+                    )
 
     print("== Análise de sensibilidade: cada cenário comparado com o score oficial ==")
     print("   spearman: 1 = mesma ordem; top20: quantos do top 20 oficial continuam;")
