@@ -31,9 +31,9 @@ Regra geral: uma etapa por vez, um arquivo por vez, commit ao fim de cada etapa.
 **Aprender:** `requests` com download em partes (stream), `pathlib`, por que scripts idempotentes são úteis.
 
 ### Etapa 2: Exploração (2–3 h)
-- [ ] Chamar o `data-profiler` nos CSVs da Anatel e nas tabelas do IBGE
-- [ ] Ler o glossário da Anatel
-- [ ] Anotar em `docs/notas_dados.md`: colunas que vamos usar, mês de referência (último mês disponível), como a tecnologia "satélite" e o grupo Telefônica aparecem, problemas encontrados
+- [x] Chamar o `data-profiler` nos CSVs da Anatel e nas tabelas do IBGE
+- [x] Ler o glossário da Anatel
+- [x] Anotar em `docs/notas_dados.md`: colunas que vamos usar, mês de referência (último mês disponível), como a tecnologia "satélite" e o grupo Telefônica aparecem, problemas encontrados
 
 **Pronto quando:** você sabe responder, sem olhar, quais colunas formam cada indicador.
 **Aprender:** `DESCRIBE`, `SUMMARIZE` e `read_csv` do DuckDB; ler documentação de base pública.
