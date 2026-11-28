@@ -72,15 +72,15 @@ Regra geral: uma etapa por vez, um arquivo por vez, commit ao fim de cada etapa.
 ### Etapa 6: Score (2–3 h)
 - [x] `sql/03_score.sql`: indicadores em percentil (`PERCENT_RANK`), pesos iguais entre os pilares, um score para cada modo (Expandir e Converter), alerta "urbano + muito satélite"
 - [x] Exportar `data/gold/municipios.parquet`
-- [ ] Se sobrar tempo: análise de sensibilidade (Spearman entre rankings com pesos diferentes); se não, fica para janeiro
+- [x] Se sobrar tempo: análise de sensibilidade (Spearman entre rankings com pesos diferentes); se não, fica para janeiro
 
 **Pronto quando:** o top 20 de cada modo existe e você consegue explicar por que o 1º colocado está lá.
 **Aprender:** normalização por percentil, por que o sentido do indicador muda conforme o modo.
 
 ### Etapa 7: App em Streamlit (4–5 h)
-- [ ] `requirements.txt` ganha `streamlit`, `plotly`, `geopandas`, `geobr`
-- [ ] Malha municipal simplificada salva em `data/gold/` (o app não deve baixar a malha toda vez)
-- [ ] `app/streamlit_app.py`: leitura do Parquet com cache, barra lateral (UF, modo, pesos por pilar), mapa coroplético, ranking, ficha do município com % via satélite e alerta
+- [x] `requirements.txt` ganha `streamlit`, `plotly`, `geopandas`, `geobr`
+- [x] Malha municipal simplificada salva em `data/gold/` (o app não deve baixar a malha toda vez)
+- [x] `app/streamlit_app.py`: leitura do Parquet com cache, barra lateral (UF, modo, pesos por pilar), mapa coroplético, ranking, ficha do município com % via satélite e alerta
 
 **Pronto quando:** `streamlit run app/streamlit_app.py` funciona e a mudança de modo ou de pesos atualiza mapa e ranking.
 **Aprender:** modelo de execução do Streamlit (o script roda de novo a cada interação), `st.cache_data`.

@@ -4,3 +4,11 @@ pandas==3.1.1      # bordas: entrada do IBGE e saída para o app
 pyarrow==26.0.1    # leitura e escrita de Parquet
 requests==2.34.2   # downloads da Anatel e do IBGE (Etapa 1)
 openpyxl==3.1.5    # leitura das planilhas .xlsx do IBGE (via pandas)
+
+# App (Etapa 7): o que o app usa toda vez que abre
+streamlit==1.67.0  # interface do app
+plotly==7.2.0      # mapa coroplético e gráficos (lê GeoJSON direto, sem geopandas)
+
+# Malha municipal (Etapa 7): só para gerar data/gold/malha_municipios.geojson, uma vez
+geobr==2.1.1       # baixa a malha dos municípios (Ipea)
+geopandas==1.2.0   # simplifica a malha e salva como GeoJSON

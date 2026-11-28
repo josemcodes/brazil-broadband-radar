@@ -46,7 +46,7 @@ O José está aprendendo e quer entender cada linha, não só ter código funcio
 radar-conectividade/
 ├── data/
 │   ├── raw/          # ZIP e CSVs brutos (NUNCA vai para o Git)
-│   └── gold/         # municipios.parquet (vai para o Git; é pequeno)
+│   └── gold/         # municipios.parquet e malha_municipios.geojson (vão para o Git; o app lê só daqui)
 ├── sql/
 │   ├── 01_clean.sql
 │   ├── 02_indicadores.sql
@@ -54,6 +54,7 @@ radar-conectividade/
 ├── src/
 │   ├── download.py   # baixa as bases para data/raw
 │   ├── build.py      # roda os SQLs no DuckDB e gera data/gold
+│   ├── malha.py      # baixa e simplifica a malha municipal para data/gold
 │   ├── checks.py     # checagens de qualidade
 │   └── sensibilidade.py  # análise de sensibilidade do score (só lê o gold)
 ├── app/
@@ -73,7 +74,7 @@ Arquitetura em camadas: **raw → clean → gold → app**. Cada etapa deve pode
 | Anatel · Acessos de banda larga fixa (ZIP ~1 GB; inclui satélite/Starlink) | Densidade, % fibra, participação, HHI, crescimento, % via satélite | `https://www.anatel.gov.br/dadosabertos/paineis_de_dados/acessos/acessos_banda_larga_fixa.zip` · glossário: `https://www.anatel.gov.br/dadosabertos/PDA/Acessos/SCM/Glossario.pdf` · página: https://www.gov.br/anatel/pt-br/dados/dados-abertos |
 | IBGE · Estimativas de população 2026 | Denominador da densidade (mesmo ano dos acessos da Anatel) | `https://ftp.ibge.gov.br/Estimativas_de_Populacao/Estimativas_2026/POP2026_20261029.xlsx` · página: https://www.ibge.gov.br/estatisticas/sociais/populacao/9103-estimativas-de-populacao.html |
 | IBGE · Censo 2022 (domicílios, situação urbana/rural, rendimento domiciliar per capita) | Domicílios urbanos, % rural, poder aquisitivo | API do SIDRA: tabela **9922** (domicílios e moradores por situação Total/Urbana/Rural) e tabela **10295** (renda domiciliar per capita, média e mediana). URLs completas em `src/download.py` |
-| Ipea · geobr | Malha municipal para o mapa | https://github.com/ipeaGIT/geobr |
+| Ipea · geobr | Malha municipal para o mapa (ano 2025, simplificada; `src/malha.py` gera `data/gold/malha_municipios.geojson`, que é o que o app lê) | https://github.com/ipeaGIT/geobr |
 
 Chave de junção entre todas as bases: **código IBGE do município (7 dígitos)**.
 
@@ -166,6 +167,7 @@ No final, o README deve ter uma seção "Como usei IA no projeto" descrevendo os
 ```
 python -m src.download          # baixa as bases para data/raw
 python -m src.build             # gera data/gold/municipios.parquet
+python -m src.malha             # gera data/gold/malha_municipios.geojson (só precisa rodar uma vez)
 python -m src.checks            # roda as checagens de qualidade
 python -m src.sensibilidade     # análise de sensibilidade do score e explicação do 1º colocado
 streamlit run app/streamlit_app.py

@@ -3,7 +3,7 @@
 Caderno da Etapa 2 (Exploração). Registra o que foi **verificado** nos arquivos, o que foi **decidido** e o que ainda está **em aberto**.
 Regra: só entram números vistos em saídas reais; hipóteses e propostas ficam marcadas como tal.
 
-**Status (28/11/2026):** Etapas 2 a 5 concluídas. Etapa 6: score pronto (`sql/03_score.sql`, `data/gold/municipios.parquet`), revisado duas vezes pelo `sql-reviewer`; os acessos passaram a ser a **mediana de 3 meses** (seção 1). `src/checks.py` com 37 checagens passando. Resultados do score, explicação dos 1º colocados e análise de sensibilidade na seção 12.
+**Status (28/11/2026):** Etapas 2 a 6 concluídas. Etapa 6: score pronto (`sql/03_score.sql`, `data/gold/municipios.parquet`), com os acessos como **mediana de 3 meses** (seção 1); resultados, explicação dos 1º colocados e análise de sensibilidade na seção 12. Etapa 7: app pronto (`app/streamlit_app.py`) e malha municipal em `data/gold/malha_municipios.geojson` (seção 13). `src/checks.py` com 38 checagens passando.
 
 ---
 
@@ -266,8 +266,8 @@ Vindas das revisões do `sql/01_clean.sql` e do `sql/02_indicadores.sql` pelo su
 
 ## 11. Próximos passos
 
-1. Etapa 6: marcar no PLANO (inclusive a análise de sensibilidade, feita: seção 12) e fazer o commit.
-2. Etapa 7: app em Streamlit, lendo `data/gold/municipios.parquet`.
+1. Etapa 7: marcar no PLANO (e o item da análise de sensibilidade da Etapa 6, que ficou desmarcado) e fazer o commit.
+2. Etapa 8: README (em inglês, com resumo em português) e deploy no Streamlit Community Cloud. O README deve explicar as limitações registradas aqui: densidade por habitante ≠ densidade oficial da Anatel, acesso ≠ cobertura, mediana de 3 meses e seus limites, alertas, score compensatório, frestas da malha simplificada.
 
 ---
 
@@ -346,3 +346,42 @@ Cada cenário muda uma coisa só e é comparado com o score oficial: Spearman en
 ### Por que pesos iguais, e não um modelo
 
 Pesos iguais são uma escolha consciente: sem evidência de que um pilar importa mais, qualquer outro número seria uma suposição mais difícil de defender. Treinar um modelo para achar "o peso ideal" exigiria um gabarito do que é uma boa oportunidade (ex.: adesão da Vivo depois de lançar fibra em cada município), que é dado interno da Vivo. O crescimento dos acessos não serve de gabarito (é ruidoso, como mostram os alertas 2 e 11, e "cresceu" não é "boa oportunidade"); métodos sem gabarito, como PCA, dão peso pela variância, não pelo valor de negócio. Peso é decisão de estratégia: o app deixa o usuário escolher, e a análise acima mostra as consequências. O modelo entra na V2 (CLAUDE.md), no lugar certo: penetração esperada a partir de renda, domicílios, % rural e região, com gabarito público (a densidade real dos outros municípios), e espaço para crescer = previsto − real.
+
+---
+
+## 13. App e malha municipal (Etapa 7)
+
+### Malha municipal (`src/malha.py` → `data/gold/malha_municipios.geojson`)
+
+| Decisão | Motivo |
+|---|---|
+| **Malha do Ipea via geobr, ano 2025, `simplified=True`** | A mais recente disponível; é a única com Boa Esperança do Norte (5101837, criado em 2025). O geobr exige o ano; os anos vão até 2025. |
+| **Guardar só o código, como texto de 7 dígitos** | O `code_muni` vem como `float64` (`1100015.0`): convertido por inteiro (`Int64` → `str`), os 5.571 códigos são únicos e **batem 100% com o `cod_ibge` do Parquet, nos dois sentidos** (perfil do `data-profiler`). Nome e UF vêm do Parquet: 30 nomes diferem entre as bases (29 só em maiúscula/minúscula, como `d'Oeste`; 1 de grafia: "Graccho Cardoso" na malha, "Gracho Cardoso" no IBGE 2026) e 505 linhas têm nome repetido entre UFs. |
+| **EPSG:4326 + `simplify(0.005, preserve_topology=True)` + coordenadas com 5 casas** | O GeoJSON cru teria 51,1 MB. Medido: 0,005 → 12,6 MB (4 municípios mudam mais de 10% de área); com 5 casas decimais → **8,2 MB**; com 4 casas, 7,6 MB (ganho pequeno, mantidas as 5, ~1 m de precisão); 0,01 → ~4,5 MB, mas deforma 45 municípios em mais de 10% (Santa Cruz de Minas perde 49% da área). Nenhuma geometria nula, vazia ou inválida, nem depois do arredondamento. |
+
+**Limite conhecido:** a simplificação trata cada município sozinho, sem olhar os vizinhos, e abre pequenas frestas e sobreposições nas divisas (~11,5 mil km² somados com 0,005, segundo o `data-profiler`). Invisível no mapa do Brasil; notável no zoom de uma UF. Corrigir exigiria uma biblioteca de topologia (dependência nova): fica para depois do MVP.
+
+**Checagem nova (38ª):** o GeoJSON tem exatamente os municípios da tabela `score`, com o código gravado como texto. O código é lido como `JSON`, e não como `VARCHAR`, para a checagem ver o tipo gravado no arquivo. Testada com uma cópia quebrada de propósito (código numérico e um município apagado): falha e aponta os dois.
+
+### App (`app/streamlit_app.py`)
+
+Lê só `data/gold/` (Parquet e GeoJSON), com `@st.cache_data`: o Streamlit roda o script inteiro a cada interação, e o cache evita reler os arquivos. Testado sem navegador com o `AppTest` do Streamlit e conferido pelo José no navegador.
+
+| Parte | O que faz e por quê |
+|---|---|
+| **Barra lateral** | Modo, UF, peso de cada pilar e tamanho do ranking. Os pesos vão de 0 a 5 com passo de 0,01, por um controle deslizante e uma caixa de digitar sincronizados (`session_state` + `on_change`); botão "Restaurar pesos iguais" (= score oficial). |
+| **Score recalculado** | A mesma fórmula do `03_score.sql`, com os percentis do Parquet; com pesos iguais, reproduz o score oficial (top 5 conferido). O filtro de UF só escolhe quem aparece: score e posição continuam nacionais dentro do modo. |
+| **Localizar município** | Lista os **5.571 municípios**, de qualquer modo. Antes listava só o modo atual, e Brasília e Uberlândia não apareciam no Expandir: 263 das 338 cidades com 100 mil habitantes ou mais estão no Converter. Município de outro modo ou de outra UF mostra o motivo e um botão que leva até ele; Boa Esperança do Norte mostra por que não tem score. |
+| **Ranking** | Top N do modo, com o score em barra e os alertas em texto. |
+| **Mapa** | Abaixo do ranking (pedido do José). Só os municípios do modo e da UF, escala de cor fixa (0 a 100), `choropleth_map` (WebGL). O município localizado ganha borda vermelha e zoom. Tamanho enviado ao navegador: 6,8 MB no Expandir do Brasil inteiro, 0,8 MB no Converter, 0,1 MB numa UF; o José achou a velocidade boa. |
+| **Ficha** | Oito indicadores, a decomposição do score pilar por pilar (valor, mediana do modo, percentil e pontos, que acompanham os pesos escolhidos e somam o score) e os alertas com uma explicação cada. |
+
+**Modo escuro:** já vem no Streamlit (menu ⋮ → Settings → Theme; o padrão segue o sistema). O fundo do mapa (`carto-positron`) continua claro no modo escuro; trocar para `carto-darkmatter` com `st.context.theme.type` é uma linha, deixada de lado por decisão do José.
+
+### O score é compensatório
+
+O score soma os pilares: um ponto forte compensa um ponto fraco, e o modelo não trata combinações. Exemplo que o José achou testando o app: Abadia dos Dourados/MG tem saturação 0,16 (densidade 31,3) e concorrência 0,86 (HHI 2.744). É uma oportunidade de **tomar mercado de provedores pequenos**, não de conectar casas novas, e a soma junta os dois tipos num número; a ficha mostra a diferença.
+
+Medido nos 5.570 municípios com score: saturação × concorrência têm correlação de −0,05 (Expandir) e 0,18 (Converter), e discordam muito (percentis a mais de 0,5 de distância) em 26,5% e 21,3% dos municípios, perto dos ~25% esperados se fossem independentes. **Não se anulam de forma sistemática.** O par que se anula de verdade é saturação × renda (−0,59 / −0,60; discordam muito em ~42%), já registrado na seção 1 como tensão real.
+
+Alternativa não adotada: média geométrica, que penaliza o desequilíbrio. Pode virar um cenário do `src/sensibilidade.py` no futuro.

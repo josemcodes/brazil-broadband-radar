@@ -436,6 +436,7 @@ CHECAGENS_INDICADORES = [
 # Mesmo corte da CTE regras do 03_score.sql: se um mudar, o outro muda junto.
 MIN_VIVO_FIBRA_CONVERTER = 100
 GOLD_PARQUET = "data/gold/municipios.parquet"
+GOLD_MALHA = "data/gold/malha_municipios.geojson"  # gerado por python -m src.malha
 
 CHECAGENS_SCORE = [
     checar_codigo_ibge("score"),
@@ -573,6 +574,35 @@ CHECAGENS_SCORE = [
             CROSS JOIN parametros AS p
             WHERE typeof(g.cod_ibge) <> 'VARCHAR' OR g.mes_ref IS DISTINCT FROM p.mes_ref
             LIMIT 5
+        """,
+    ),
+    Checagem(
+        nome="gold: a malha do mapa tem exatamente os municípios da tabela score, com código em texto",
+        porque="município sem contorno some do mapa; código numérico na malha não casa com cod_ibge",
+        # O GeoJSON é um objeto com uma lista 'features'. O read_json lê só o que foi
+        # declarado em columns (o código de cada feature) e ignora as coordenadas.
+        # O código é lido como JSON, e não como VARCHAR, para a checagem ver o tipo
+        # gravado no arquivo: declarado como VARCHAR, um número viraria texto sozinho.
+        sql=f"""
+            WITH malha AS (
+                SELECT f.properties.cod_ibge AS cod_json
+                FROM (
+                    SELECT unnest(features) AS f
+                    FROM read_json('{GOLD_MALHA}',
+                                   columns = {{'features': 'STRUCT(properties STRUCT(cod_ibge JSON))[]'}},
+                                   maximum_object_size = 67108864)
+                )
+            ),
+            codigos AS (
+                SELECT cod_json ->> '$' AS cod_ibge, json_type(cod_json) AS tipo FROM malha
+            )
+            (SELECT 'tipo não é texto' AS problema, cod_ibge FROM codigos WHERE tipo <> 'VARCHAR')
+            UNION ALL
+            (SELECT 'só na malha', cod_ibge
+             FROM (SELECT cod_ibge FROM codigos EXCEPT ALL SELECT cod_ibge FROM score))
+            UNION ALL
+            (SELECT 'só na tabela score', cod_ibge
+             FROM (SELECT cod_ibge FROM score EXCEPT ALL SELECT cod_ibge FROM codigos))
         """,
     ),
 ]
