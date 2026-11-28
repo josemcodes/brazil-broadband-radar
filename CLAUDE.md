@@ -97,7 +97,7 @@ Se um link mudar, procure o arquivo atual na página de dados abertos da fonte e
 | Concorrência / saturação | Densidade | acessos ÷ população × 100 |
 | Apoio (Converter) | Participação da Vivo | acessos do grupo Telefônica ÷ acessos totais |
 | Apoio (ficha) | % via satélite | acessos de satélite ÷ acessos totais |
-| Apoio (ficha) | Crescimento 12 meses | variação de acessos com `LAG` |
+| Apoio (ficha) | Crescimento 12 meses | variação de acessos entre o mês de referência e 12 meses antes, ligados pela data (sem `LAG`) |
 
 Alerta na ficha: **município urbano + % via satélite alta = possível demanda reprimida**.
 

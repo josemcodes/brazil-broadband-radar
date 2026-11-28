@@ -3,7 +3,7 @@
 Caderno da Etapa 2 (Exploração). Registra o que foi **verificado** nos arquivos, o que foi **decidido** e o que ainda está **em aberto**.
 Regra: só entram números vistos em saídas reais; hipóteses e propostas ficam marcadas como tal.
 
-**Status (28/11/2026):** Etapa 2 concluída (todas as bases perfiladas; glossário lido; mapa dos indicadores na seção 9). Etapa 3 em andamento: camada clean (`sql/01_clean.sql`) pronta e revisada pelo `sql-reviewer`; pendências na seção 10.
+**Status (28/11/2026):** Etapas 2 e 3 concluídas. Etapa 4: `sql/02_indicadores.sql` pronto e revisado pelo `sql-reviewer` (tabela `indicadores`, uma linha por município); decisões na seção 1, mapa na seção 9, pendências na seção 10.
 
 ---
 
@@ -18,17 +18,23 @@ Regra: só entram números vistos em saídas reais; hipóteses e propostas ficam
 | **Indicadores de banda larga só com `Tipo de Produto = 'INTERNET'`** | M2M (máquina a máquina), LINHA_DEDICADA (circuito corporativo) e OUTROS não são banda larga de domicílio; juntos são ~1,6% dos acessos. | 28/11/2026 |
 | **`TELEFONICA GLOBAL SOLUTIONS` fica fora da Vivo** | 2.169 acessos (0,03% do grupo); a própria Anatel a classifica em `OUTROS`. | 28/11/2026 |
 | **DuckDB fixado em 1.5.6 (voltando do 2.0.1)** | O MCP `mcp-server-motherduck` 1.1.1 exige `duckdb==1.5.6` e não lia o banco criado pelo 2.0.1. Voltamos o venv e o `requirements.txt` e recriamos o banco. Testado: o MCP conta 5.571 linhas em `clean_populacao`, e `python -m src.build` recria o banco com o MCP ligado (graças a `--ephemeral-connections`). Não atualizar o DuckDB sem conferir a versão que o MCP exige. | 28/11/2026 |
+| **HHI: concorrente = grupo econômico, ou o CNPJ quando o grupo é `OUTROS`** | Contando `OUTROS` como um só, o HHI mediano (ago/2026, INTERNET) seria 9.214, e 5.496 dos 5.571 municípios passariam de 2.500: quase todo município pareceria um monopólio. Separando os CNPJs de `OUTROS`: mediana 4.165, 4.808 acima de 2.500. Ex.: Fernando Falcão/MA, com 99,7% dos acessos em `OUTROS` (Starlink 53,3%, Ziel 37,8%, ...): HHI 9.946 por grupo, 4.308 com CNPJ. | 28/11/2026 |
+| **Renda no score = média (`renda_pc_media`)**; a mediana fica só na ficha | As duas ordenam os municípios quase igual (correlação 0,961), mas a mediana tem 1.149 valores distintos contra 5.468 da média: muitos empates, que achatam o percentil. Custo aceito: a média é puxada pelas famílias mais ricas. | 28/11/2026 |
+| **Crescimento: ligação pela data (`mes_comp = mes_ref − 12 meses`), sem `LAG`** | O `LAG` conta linhas, não meses, e erraria em municípios com meses faltando. O valor bruto fica na tabela, junto com a base (`acessos_12m_antes`); é indicador só da ficha, e o aviso de "base pequena / variação extrema" fica para o app. | 28/11/2026 |
+| **Domicílios sem banda larga = domicílios (Censo 2022) − acessos de Pessoa Física, mínimo 0** | Acessos de empresa não estão num domicílio; Pessoa Física é 90,1% dos acessos INTERNET em ago/2026. Aproximação: anos diferentes (2022 vs 2026) e domicílios com mais de um contrato. 376 municípios ficam no piso de 0 (ex.: Itajubá/MG, 35.997 acessos PF para 33.627 domicílios). | 28/11/2026 |
+| **Município sem acessos declarados = 0 acessos, não NULL** | Pelo glossário, município ausente significa que nenhuma empresa declarou acessos. Também evita que um mês de referência errado zere os indicadores em silêncio (testado com `2026-08-15`: acessos 0 e domicílios sem banda larga = todos os domicílios). | 28/11/2026 |
+| **Boa Esperança do Norte/MT: campos do Censo e crescimento ficam NULL** | O município não existe no Censo 2022 nem na Anatel 2025; nada é estimado. | 28/11/2026 |
+| **População judicial: usar a estimativa do IBGE; `pop_judicial` só marca** | A planilha traz a estimativa do IBGE na coluna de população (seção 6). | 28/11/2026 |
+| **Picos de um mês só em agosto/2026: não tratados no MVP** | Ainda não há regra de correção justificável. Efeito medido: São Miguel das Missões/RS tem a maior densidade do Brasil (154,0) por causa de um pico (alerta 1). Vira checagem na Etapa 5. | 28/11/2026 |
+| **Datas da análise na tabela `parametros`** | `mes_ref` é digitado uma vez só e `mes_comp` é calculado a partir dele; o 02 e o 03 leem daí. | 28/11/2026 |
 
 As decisões sobre fibra, tipo de produto e `TELEFONICA GLOBAL SOLUTIONS` são **decisões nossas, pela evidência dos dados**: o glossário da Anatel (2019) não define essas colunas e o dicionário de dados atual não foi encontrado (seção 8). Documentar assim no README.
 
-**Propostas a confirmar** (ainda não decididas):
+**Questões em aberto para a Etapa 6 (score):**
 
-- HHI por **CNPJ** quando `Grupo Econômico = 'OUTROS'` e por grupo nos demais (Etapa 4).
-- Renda per capita: média (`v13431`) ou mediana (`v13534`) no score (Etapa 4). A mediana tem muitos empates (seção 6).
-- Regra para o crescimento em 12 meses em municípios pequenos ou com variação extrema (Etapa 4).
-- Tratamento dos picos de um mês só em agosto/2026 (Etapa 3 ou 5).
-- Boa Esperança do Norte/MT sem dados do Censo: deixar vazio e marcar, ou estimar (Etapa 4).
-- 26 municípios com população judicial: usar a estimativa do IBGE e marcar com `pop_judicial` (Etapa 4).
+- **Piso em 0 dos domicílios sem banda larga:** os 376 municípios no piso empatam no menor percentil e perdem a ordem entre si. Alternativa: penetração (acessos PF ÷ domicílios), sem piso.
+- **Tamanho contado duas vezes:** `domicilios_urbanos` e `domicilios_sem_bl` são absolutos e crescem com o município; se os dois entrarem no pilar Demanda, o tamanho pesa em dobro.
+- **Redundância:** `densidade` e `domicilios_sem_bl` medem quase a mesma coisa (falta de penetração). Medir a correlação de Spearman antes de dar peso aos dois.
 
 ---
 
@@ -159,13 +165,14 @@ Todos gerados por `python -m src.download` (baixa e extrai; idempotente).
 Do mais importante para o menos importante, com o motivo de importar para a pipeline.
 
 1. **Picos de um mês só em agosto/2026:** 80 combinações CNPJ × município com agosto acima de 3× o maior entre julho e setembro (157.369 acessos em 75 municípios). Ex.: Massa Telecom em São Miguel das Missões/RS (jul 948, ago 10.051, set 1.034). *Por que importa:* infla a densidade desses municípios, que entra no score.
-2. **Crescimento em 12 meses é ruidoso nos municípios pequenos:** 594 com mais de +100% e 146 com menos de −50% (ex.: Sapucaia/PA −98,7%, por um provedor que enviou ~12 mil acessos só de jul a nov/2025). *Por que importa:* o crescimento mede mais a irregularidade de envio que o mercado. É indicador de apoio (ficha), não entra no score, mas a ficha não pode mostrar variações absurdas sem aviso.
+2. **Crescimento em 12 meses é ruidoso nos municípios pequenos:** 594 com mais de +100% e 146 com menos de −50% (ex.: Sapucaia/PA −98,7%, por um provedor que enviou ~12 mil acessos só de jul a nov/2025). *Por que importa:* o crescimento mede mais a irregularidade de envio que o mercado. É indicador de apoio (ficha), não entra no score, mas a ficha não pode mostrar variações absurdas sem aviso. Na tabela `indicadores` (só INTERNET): 620 acima de +100% e 154 abaixo de −50%; mediana municipal +12,9% contra +7,97% no Brasil; extremo Porto do Mangue/RN, de 12 para 706 acessos (+5.783%).
 3. **Fibra:** combinações sem sentido físico como FTTH + Rádio (139.718), FTTH + Cabo Coaxial (53.253), FTTH + Cabo Metálico (26.324). *Resolvido por decisão:* usar `Meio de Acesso`.
 4. **`Velocidade` tem outliers absurdos** (até 27.783.203.125 Mbps em 2025). *Por que importa:* qualquer média de velocidade fica inválida. Usar `Faixa de Velocidade`.
 5. **Nomes de município variam dentro do mesmo código** na Anatel 2026 (24 códigos). *Por que importa:* nunca agrupar por nome; usar o código e o nome do IBGE.
 6. **198 linhas sem Empresa, Grupo e Porte** em 2026 (CNPJ 11159733000190, todos os meses nulos). *Por que importa:* viram `NULL` no grupo; remover na camada clean.
 7. **CNPJs com o mesmo valor em meses seguidos** (562 em ago→set/2026; 352 em jul→ago/2025). Pode ser repetição do último envio. A verificar; afeta pouco.
 8. **A combinação de colunas descritivas não é única** (1.658 repetidas em 2026). *Por que importa:* não usar essas colunas como chave; somar continua correto.
+9. **Municípios com acessos quase nulos em ago/2026:** Vargem Alegre/MG tem 4 acessos para 5.768 habitantes (densidade 0,07, a menor do Brasil; 1 prestadora só); Vargem Alegre e Livramento/PB não têm nenhum acesso de Pessoa Física. Parece falha de envio, não realidade; os meses vizinhos ainda não foram olhados. *Por que importa:* aparecem com toda a demanda em aberto (ex.: Vargem Alegre com 2.207 domicílios sem banda larga) e podem subir no score sem motivo real. Investigar na Etapa 5.
 
 Fechado: ~~BOM no início do arquivo~~ (o DuckDB remove sozinho); ~~Anatel com 5.570 municípios~~ (em 2026 tem os mesmos 5.571 do IBGE).
 
@@ -187,16 +194,17 @@ Fonte e colunas de cada indicador do CLAUDE.md. Base da Anatel: **agosto/2026**,
 |---|---|---|
 | Domicílios urbanos | SIDRA 9922 | `D2C = '381'` e `D4C = '1'` |
 | % rural | SIDRA 9922 | `v381` situação `2` ÷ situação `6795` |
-| Domicílios sem banda larga | SIDRA 9922 + Anatel | `v381` situação `6795` − acessos (`Tipo de Pessoa = 'Pessoa Física'`*), com mínimo 0 |
-| Renda domiciliar per capita | SIDRA 10295 | `D2C = '13431'` (média) ou `'13534'` (mediana)* |
-| HHI | Anatel | soma dos quadrados das participações (em %), por `Grupo Econômico`, ou por `CNPJ` quando o grupo é `OUTROS`* |
+| Domicílios sem banda larga | SIDRA 9922 + Anatel | `v381` situação `6795` − acessos (`Tipo de Pessoa = 'Pessoa Física'`), com mínimo 0 |
+| Renda domiciliar per capita | SIDRA 10295 | `D2C = '13431'` (média, no score); `'13534'` (mediana, só na ficha) |
+| HHI | Anatel | soma dos quadrados das participações (em %), por `Grupo Econômico`, ou por `CNPJ` quando o grupo é `OUTROS` |
+| Nº de concorrentes / de prestadoras | Anatel | concorrentes na mesma definição do HHI / CNPJs distintos (informativo) |
 | Densidade | Anatel + População 2026 | acessos ÷ `POPULAÇÃO ESTIMADA` × 100 |
 | Participação da Vivo | Anatel | acessos com `Grupo Econômico = 'TELEFONICA'` ÷ acessos totais |
 | % fibra | Anatel | acessos com `Meio de Acesso = 'Fibra'` ÷ acessos totais |
 | % via satélite | Anatel | acessos com `Meio de Acesso = 'Satélite'` ÷ acessos totais |
-| Crescimento 12 meses | Anatel 2025 + 2026 | acessos ago/2026 ÷ acessos ago/2025 − 1* |
+| Crescimento 12 meses | Anatel 2025 + 2026 | acessos ago/2026 ÷ acessos ago/2025 − 1, ligados pela data (sem `LAG`) |
 
-\* Proposta ainda não decidida (seção 1).
+Implementado em `sql/02_indicadores.sql` (tabela `indicadores`, 5.571 linhas). Decisões na seção 1.
 
 Chave de todos os joins: código IBGE de 7 dígitos como texto (`cod_ibge`). Nomes de município: sempre da população 2026 do IBGE.
 
@@ -204,9 +212,9 @@ Chave de todos os joins: código IBGE de 7 dígitos como texto (`cod_ibge`). Nom
 
 ## 10. Pendências para as próximas etapas
 
-Vindas da revisão do `sql/01_clean.sql` pelo subagente `sql-reviewer` (28/11/2026).
+Vindas das revisões do `sql/01_clean.sql` e do `sql/02_indicadores.sql` pelo subagente `sql-reviewer` (28/11/2026).
 
-**`src/checks.py` (Etapa 5):**
+**`src/checks.py` (Etapa 5), camada clean:**
 
 - `cod_ibge` único e com 7 dígitos em `clean_populacao`, `clean_censo_domicilios` e `clean_censo_renda`.
 - `populacao_2026` > 0 em todos os municípios (é o denominador da densidade).
@@ -216,15 +224,27 @@ Vindas da revisão do `sql/01_clean.sql` pelo subagente `sql-reviewer` (28/11/20
 - Uma linha por mês em `clean_anatel_total`.
 - Somas mensais de `clean_acessos` = `clean_anatel_total`, com tolerância para a diferença conhecida de jan–mar/2026 (seção 3).
 
-**Etapa 4 (indicadores):**
+**`src/checks.py` (Etapa 5), tabela `indicadores`:**
 
-- Guardar o mês de referência (2026-08-01) e o de comparação (2025-08-01) num lugar só (ex.: uma tabela de parâmetros), em vez de repetir as datas.
-- Usar `NULLIF(denominador, 0)` nas divisões.
-- Crescimento em 12 meses: juntar por `mes - INTERVAL 12 MONTH` em vez de `LAG(12)`. O `LAG` conta linhas, não meses, e erraria em municípios com meses faltando (ex.: Boa Esperança do Norte, que só aparece a partir de abril/2026). O CLAUDE.md fala em `LAG`: decidir na Etapa 4.
+- `parametros` com exatamente 1 linha (o `CROSS JOIN` multiplicaria as linhas se tivesse mais).
+- `mes_ref` e `mes_comp` existem em `clean_acessos` com `tipo_produto = 'INTERNET'` e soma de acessos > 0.
+- `sum(indicadores.acessos)` = soma de INTERNET no `mes_ref` em `clean_acessos`: prova que nenhum join perdeu ou duplicou acessos. É a checagem que pega um mês de referência errado (com `2026-08-15`, a tabela sai com 5.571 linhas, códigos únicos e acessos = 0).
+- `acessos` não nulo nos 5.571 municípios.
+- Exatamente 1 município com os campos do Censo NULL e 1 com `crescimento_12m` NULL, os dois iguais a 5101837.
+- Coerência: `acessos_pf`, `acessos_vivo`, `acessos_fibra` e `acessos_satelite` ≤ `acessos`; `domicilios_sem_bl` entre 0 e `domicilios_total`.
+- `hhi` entre 0 e 10.000 (com tolerância de arredondamento do DOUBLE) e `hhi ≥ 10.000 ÷ n_concorrentes`.
+- Participações de mercado somando ~1 por município (recalcular a partir de `clean_acessos`, porque a tabela não guarda a participação de cada concorrente).
+- Nenhum CNPJ com mais de um `grupo_economico` no `mes_ref`.
+- `part_rural` entre 0 e 1; `renda_pc_media` > 0.
+- Listar as densidades extremas para investigar: no topo, os picos de agosto (alerta 1, ex.: São Miguel das Missões/RS); embaixo, os quase sem acessos (alerta 9).
+
+**Documentação:**
+
+- CLAUDE.md: a tabela de indicadores ainda diz que o crescimento usa `LAG`.
 
 ---
 
 ## 11. Próximos passos
 
-1. Etapa 3: instalar o MCP do DuckDB e fechar a etapa (PLANO e commit). A camada clean está pronta e revisada.
-2. Etapa 4: `sql/02_indicadores.sql` a partir do mapa da seção 9 e das pendências da seção 10.
+1. Etapa 4: atualizar o CLAUDE.md (`LAG`), marcar a etapa no PLANO e fazer o commit.
+2. Etapa 5: `src/checks.py` com as checagens da seção 10 e a investigação dos alertas 1 e 9.
