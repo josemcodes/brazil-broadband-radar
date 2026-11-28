@@ -3,3 +3,4 @@ duckdb==2.0.1      # motor SQL: ingestão, limpeza e indicadores
 pandas==3.1.1      # bordas: entrada do IBGE e saída para o app
 pyarrow==26.0.1    # leitura e escrita de Parquet
 requests==2.34.2   # downloads da Anatel e do IBGE (Etapa 1)
+openpyxl==3.1.5    # leitura das planilhas .xlsx do IBGE (via pandas)
