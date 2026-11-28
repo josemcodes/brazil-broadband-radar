@@ -77,11 +77,12 @@ Se um link mudar, procure o arquivo atual na página de dados abertos da fonte e
 
 ## Problemas conhecidos nos dados (tratar e documentar no README)
 
-- O campo de densidade da Anatel diz "por 100 domicílios", mas os números batem com "por 100 habitantes": **recalcular a densidade** com a população do IBGE.
+- O campo de densidade da Anatel diz "por 100 domicílios", mas os números batem com "por 100 habitantes": **recalcular a densidade** com a população do IBGE. A densidade deste projeto é **por 100 habitantes**; a oficial da Anatel é por 100 domicílios (`Densidades.pdf`). Não comparar as duas diretamente e explicar isso no README.
 - Parte da série de densidade vem sem código IBGE: usar sempre o código dos arquivos de acessos.
-- "Outros" agrega centenas de provedores: tratar como grupo, nunca como um concorrente.
+- "OUTROS" é um valor de `Grupo Econômico` que reúne ~12 mil CNPJs (40% dos acessos), **inclusive a Starlink**: nunca tratá-lo como um concorrente único. Cada linha mantém o CNPJ real, que é a chave confiável. No HHI, a proposta é usar o CNPJ como concorrente dentro de "OUTROS" (decidir na Etapa 4).
 - Acesso ≠ cobertura: os dados mostram contratos, não onde a rede chega.
-- O IBGE tem 5.571 municípios (Boa Esperança do Norte/MT criado em 2025); a Anatel pode ter 5.570. Checar a contagem.
+- Boa Esperança do Norte/MT (5101837, criado em 2025) está na população 2026 e na Anatel 2026 (5.571 municípios nas duas, 100% de cruzamento), mas **não existe no Censo 2022 nem na Anatel 2025**: fica sem domicílios, renda e crescimento.
+- O último mês publicado pela Anatel costuma estar **incompleto** (provedores pequenos enviam com atraso). Usar o mês de referência registrado em `docs/notas_dados.md` (agosto/2026), não automaticamente o último disponível.
 - O município é uma média: sede urbana e área rural se misturam.
 
 ## Indicadores do MVP (até 2 por pilar)
