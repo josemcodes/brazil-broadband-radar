@@ -1,4 +1,4 @@
-# Radar de Conectividade Brasil
+# Brazil Broadband Radar
 
 Projeto de portfólio do José Rezek (estudante de ADS, foco em dados e IA aplicada), feito para a candidatura ao Programa de Estágio Vivo 2027.
 
