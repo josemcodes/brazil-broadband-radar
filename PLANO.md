@@ -60,7 +60,7 @@ Regra geral: uma etapa por vez, um arquivo por vez, commit ao fim de cada etapa.
 **Aprender:** window functions (`LAG`, `SUM() OVER`), joins pelo código IBGE, por que a granularidade importa.
 
 ### Etapa 5: Checagens de qualidade (1–2 h)
-- [ ] `src/checks.py`: contagem de municípios (e lista dos que não cruzaram), chave sem nulos e única, participações entre 0 e 1 somando ~1, densidades sem negativos e extremos investigados
+- [x] `src/checks.py`: contagem de municípios (e lista dos que não cruzaram), chave sem nulos e única, participações entre 0 e 1 somando ~1, densidades sem negativos e extremos investigados
 
 **Pronto quando:** `python -m src.checks` passa, ou falha com uma mensagem que explica o problema.
 **Aprender:** testar dados, não só código.

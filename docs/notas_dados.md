@@ -3,7 +3,7 @@
 Caderno da Etapa 2 (Exploração). Registra o que foi **verificado** nos arquivos, o que foi **decidido** e o que ainda está **em aberto**.
 Regra: só entram números vistos em saídas reais; hipóteses e propostas ficam marcadas como tal.
 
-**Status (28/11/2026):** Etapas 2 e 3 concluídas. Etapa 4: `sql/02_indicadores.sql` pronto e revisado pelo `sql-reviewer` (tabela `indicadores`, uma linha por município); decisões na seção 1, mapa na seção 9, pendências na seção 10.
+**Status (28/11/2026):** Etapas 2, 3 e 4 concluídas. Etapa 5: `src/checks.py` pronto (24 checagens passando + relatório de investigação); achados nos alertas 1, 9, 10 e 11 (seção 7) e questões para o score na seção 1.
 
 ---
 
@@ -35,6 +35,8 @@ As decisões sobre fibra, tipo de produto e `TELEFONICA GLOBAL SOLUTIONS` são *
 - **Piso em 0 dos domicílios sem banda larga:** os 376 municípios no piso empatam no menor percentil e perdem a ordem entre si. Alternativa: penetração (acessos PF ÷ domicílios), sem piso.
 - **Tamanho contado duas vezes:** `domicilios_urbanos` e `domicilios_sem_bl` são absolutos e crescem com o município; se os dois entrarem no pilar Demanda, o tamanho pesa em dobro.
 - **Redundância:** `densidade` e `domicilios_sem_bl` medem quase a mesma coisa (falta de penetração). Medir a correlação de Spearman antes de dar peso aos dois.
+- **Sub-declaração como falso positivo do Expandir (alertas 9 e 11):** 95 municípios têm densidade < 1 e 547 < 5; mediana de 11,8 no Nordeste contra 23,2 no resto do país. Parte é real (renda, rede), parte deve ser provedor que não declara à Anatel, e os dados não separam as duas. Esses municípios sobem no Expandir (densidade baixa, todos os domicílios "sem banda larga") pelo motivo errado. Opção para o MVP: marcar no app os municípios com densidade muito baixa, como o alerta de satélite. Referência independente para a V2: tabela 9936 do Censo (domicílios com Internet).
+- **Cidades de praia como falso negativo (alerta 10):** a densidade por habitante infla onde há casas de veraneio, e esses municípios parecem saturados.
 
 ---
 
@@ -164,7 +166,7 @@ Todos gerados por `python -m src.download` (baixa e extrai; idempotente).
 
 Do mais importante para o menos importante, com o motivo de importar para a pipeline.
 
-1. **Picos de um mês só em agosto/2026:** 80 combinações CNPJ × município com agosto acima de 3× o maior entre julho e setembro (157.369 acessos em 75 municípios). Ex.: Massa Telecom em São Miguel das Missões/RS (jul 948, ago 10.051, set 1.034). *Por que importa:* infla a densidade desses municípios, que entra no score.
+1. **Picos de um mês só em agosto/2026:** 80 combinações CNPJ × município com agosto acima de 3× o maior entre julho e setembro (157.369 acessos em 75 municípios). Ex.: Massa Telecom em São Miguel das Missões/RS (jul 948, ago 10.051, set 1.034). *Por que importa:* infla a densidade desses municípios, que entra no score. **Etapa 5 (`checks.py`, relatório):** com a definição do relatório (só INTERNET, CNPJ × município, agosto > 3× o maior vizinho e **os dois vizinhos enviados**), são 65 combinações em 64 municípios (34.771 acessos em agosto). Não reproduzi os números acima, da Etapa 2; a diferença deve vir da definição (recorte de produto e de vizinhos). Exigir os dois vizinhos é necessário: sem isso, 956 combinações viram "pico" só porque o provedor não enviou setembro (incompleto). Entre as 15 maiores densidades, só 3 são pico: São Miguel das Missões/RS (154,0 → 28,7 sem o excesso), Passagem/RN (123,6 → 21,7) e Vitorino/PR (80,6 → 28,8).
 2. **Crescimento em 12 meses é ruidoso nos municípios pequenos:** 594 com mais de +100% e 146 com menos de −50% (ex.: Sapucaia/PA −98,7%, por um provedor que enviou ~12 mil acessos só de jul a nov/2025). *Por que importa:* o crescimento mede mais a irregularidade de envio que o mercado. É indicador de apoio (ficha), não entra no score, mas a ficha não pode mostrar variações absurdas sem aviso. Na tabela `indicadores` (só INTERNET): 620 acima de +100% e 154 abaixo de −50%; mediana municipal +12,9% contra +7,97% no Brasil; extremo Porto do Mangue/RN, de 12 para 706 acessos (+5.783%).
 3. **Fibra:** combinações sem sentido físico como FTTH + Rádio (139.718), FTTH + Cabo Coaxial (53.253), FTTH + Cabo Metálico (26.324). *Resolvido por decisão:* usar `Meio de Acesso`.
 4. **`Velocidade` tem outliers absurdos** (até 27.783.203.125 Mbps em 2025). *Por que importa:* qualquer média de velocidade fica inválida. Usar `Faixa de Velocidade`.
@@ -172,7 +174,9 @@ Do mais importante para o menos importante, com o motivo de importar para a pipe
 6. **198 linhas sem Empresa, Grupo e Porte** em 2026 (CNPJ 11159733000190, todos os meses nulos). *Por que importa:* viram `NULL` no grupo; remover na camada clean.
 7. **CNPJs com o mesmo valor em meses seguidos** (562 em ago→set/2026; 352 em jul→ago/2025). Pode ser repetição do último envio. A verificar; afeta pouco.
 8. **A combinação de colunas descritivas não é única** (1.658 repetidas em 2026). *Por que importa:* não usar essas colunas como chave; somar continua correto.
-9. **Municípios com acessos quase nulos em ago/2026:** Vargem Alegre/MG tem 4 acessos para 5.768 habitantes (densidade 0,07, a menor do Brasil; 1 prestadora só); Vargem Alegre e Livramento/PB não têm nenhum acesso de Pessoa Física. Parece falha de envio, não realidade; os meses vizinhos ainda não foram olhados. *Por que importa:* aparecem com toda a demanda em aberto (ex.: Vargem Alegre com 2.207 domicílios sem banda larga) e podem subir no score sem motivo real. Investigar na Etapa 5.
+9. **Municípios com acessos quase nulos em ago/2026:** Vargem Alegre/MG tem 4 acessos para 5.768 habitantes (densidade 0,07, a menor do Brasil; 1 prestadora só); Vargem Alegre e Livramento/PB não têm nenhum acesso de Pessoa Física. *Por que importa:* aparecem com toda a demanda em aberto (ex.: Vargem Alegre com 2.207 domicílios sem banda larga) e podem subir no score sem motivo real. **Etapa 5 (relatório do `checks.py`):** os meses vizinhos mostram valores baixos e **estáveis** (Vargem Alegre jul/ago/set = 6/4/5; Passagem/PB 5/5/5; Ouro Velho/PB 7/7/7): não é falha de um mês, é provável **sub-declaração** (provedores que não declaram à Anatel). No Brasil, 95 municípios têm densidade < 1 e 547 < 5. Consequência para o score: seção 1, questões para a Etapa 6.
+10. **Cidades de praia no topo da densidade, sem pico:** Xangri-lá/RS (82,2), Capão da Canoa/RS (78,1), Bombinhas/SC (77,5), Imbé/RS (76,2). *Hipótese, não verificada:* casas de veraneio têm contrato de internet, mas os donos são contados na população de outra cidade, o que infla a densidade por habitante. Sem explicação ainda (nem pico, nem praia): Tarrafas/CE (111,9) e Monte Carlo/SC (88,2). *Por que importa:* esses municípios parecem saturados no score.
+11. **Queda a partir de agosto/2026:** 52 municípios têm agosto mais de 3× abaixo de julho, e setembro continua baixo (ex.: Pedro Régis/PB jul/ago/set = 296/4/4; Belém de Maria/PE 376/14/15; Anajatuba/MA 2.476/48/50). Não é um vale de um mês só: um provedor parou de enviar (ou saiu do mercado) a partir de agosto. *Por que importa:* derruba a densidade e o crescimento desses municípios; mesmo efeito de falso positivo do alerta 9. Não tratado no MVP.
 
 Fechado: ~~BOM no início do arquivo~~ (o DuckDB remove sozinho); ~~Anatel com 5.570 municípios~~ (em 2026 tem os mesmos 5.571 do IBGE).
 
@@ -212,7 +216,7 @@ Chave de todos os joins: código IBGE de 7 dígitos como texto (`cod_ibge`). Nom
 
 ## 10. Pendências para as próximas etapas
 
-Vindas das revisões do `sql/01_clean.sql` e do `sql/02_indicadores.sql` pelo subagente `sql-reviewer` (28/11/2026).
+Vindas das revisões do `sql/01_clean.sql` e do `sql/02_indicadores.sql` pelo subagente `sql-reviewer` (28/11/2026). **Todas as checagens abaixo estão implementadas em `src/checks.py` (Etapa 5) e passam**; a lista fica como registro do porquê de cada uma. A de mês de referência errado foi testada: com `2026-08-15`, 3 checagens falham.
 
 **`src/checks.py` (Etapa 5), camada clean:**
 
@@ -238,13 +242,9 @@ Vindas das revisões do `sql/01_clean.sql` e do `sql/02_indicadores.sql` pelo su
 - `part_rural` entre 0 e 1; `renda_pc_media` > 0.
 - Listar as densidades extremas para investigar: no topo, os picos de agosto (alerta 1, ex.: São Miguel das Missões/RS); embaixo, os quase sem acessos (alerta 9).
 
-**Documentação:**
-
-- CLAUDE.md: a tabela de indicadores ainda diz que o crescimento usa `LAG`.
-
 ---
 
 ## 11. Próximos passos
 
-1. Etapa 4: atualizar o CLAUDE.md (`LAG`), marcar a etapa no PLANO e fazer o commit.
-2. Etapa 5: `src/checks.py` com as checagens da seção 10 e a investigação dos alertas 1 e 9.
+1. Etapa 5: marcar no PLANO e fazer o commit.
+2. Etapa 6: `sql/03_score.sql`, decidindo antes as questões em aberto da seção 1 (piso em 0, tamanho contado duas vezes, redundância, sub-declaração e cidades de praia).
