@@ -86,20 +86,25 @@ Se um link mudar, procure o arquivo atual na página de dados abertos da fonte e
 - O último mês publicado pela Anatel costuma estar **incompleto** (provedores pequenos enviam com atraso). Usar o mês de referência registrado em `docs/notas_dados.md` (agosto/2026), não automaticamente o último disponível.
 - O município é uma média: sede urbana e área rural se misturam.
 
-## Indicadores do MVP (até 2 por pilar)
+## Indicadores do MVP (um por pilar)
+
+Cada pilar mede uma coisa só, para que o tamanho do município e a falta de penetração não pesem em dobro (decisão em `docs/notas_dados.md`, seção 1).
 
 | Pilar | Indicador | Cálculo |
 |---|---|---|
 | Demanda | Domicílios urbanos | Censo 2022 |
-| Demanda | Domicílios sem banda larga | domicílios − acessos (piso em 0) |
-| Poder aquisitivo | Renda domiciliar per capita | Censo 2022 (não usar PIB per capita como renda) |
+| Saturação | Densidade | acessos ÷ população × 100 |
+| Poder aquisitivo | Renda domiciliar per capita (média) | Censo 2022 (não usar PIB per capita como renda) |
 | Concorrência | HHI | soma dos quadrados das participações (em %) por município, 0–10.000 |
-| Concorrência / saturação | Densidade | acessos ÷ população × 100 |
 | Apoio (Converter) | Participação da Vivo | acessos do grupo Telefônica ÷ acessos totais |
+| Apoio (ficha) | Domicílios sem banda larga | domicílios − acessos de Pessoa Física (piso em 0) |
 | Apoio (ficha) | % via satélite | acessos de satélite ÷ acessos totais |
 | Apoio (ficha) | Crescimento 12 meses | variação de acessos entre o mês de referência e 12 meses antes, ligados pela data (sem `LAG`) |
 
-Alerta na ficha: **município urbano + % via satélite alta = possível demanda reprimida**.
+Alertas na ficha:
+
+- **Município urbano + % via satélite alta = possível demanda reprimida.**
+- **Densidade muito baixa = possível sub-declaração** (provedores que não declaram à Anatel; o município pode subir no Expandir pelo motivo errado).
 
 ## Score
 
