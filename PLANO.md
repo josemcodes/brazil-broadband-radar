@@ -39,10 +39,10 @@ Regra geral: uma etapa por vez, um arquivo por vez, commit ao fim de cada etapa.
 **Aprender:** `DESCRIBE`, `SUMMARIZE` e `read_csv` do DuckDB; ler documentação de base pública.
 
 ### Etapa 3: Camada clean (3–4 h)
-- [ ] `src/build.py` cria `data/radar.duckdb` e roda os arquivos SQL em ordem
-- [ ] `sql/01_clean.sql`: tipos corrigidos, código IBGE com 7 dígitos, grupos econômicos padronizados (Telefônica = Vivo), tecnologias agrupadas (fibra, cabo, satélite, outros), tabelas do IBGE limpas
-- [ ] Chamar o `sql-reviewer` e discutir o que ele apontar
-- [ ] Instalar o MCP do DuckDB (comando no CLAUDE.md)
+- [x] `src/build.py` cria `data/radar.duckdb` e roda os arquivos SQL em ordem
+- [x] `sql/01_clean.sql`: tipos corrigidos, código IBGE com 7 dígitos, grupos econômicos padronizados (Telefônica = Vivo), tecnologias agrupadas (fibra, cabo, satélite, outros), tabelas do IBGE limpas
+- [x] Chamar o `sql-reviewer` e discutir o que ele apontar
+- [x] Instalar o MCP do DuckDB (comando no CLAUDE.md)
 
 **Pronto quando:** `python -m src.build` recria o banco do zero sem erro.
 **Aprender:** CTEs, `CREATE OR REPLACE TABLE`, conectar Python ao DuckDB.
