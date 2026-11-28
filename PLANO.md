@@ -11,12 +11,12 @@ Regra geral: uma etapa por vez, um arquivo por vez, commit ao fim de cada etapa.
 ### Etapa 0: Preparação (1–2 h)
 - [x] Python 3.11+ instalado (`python --version`)
 - [x] `uv` instalado (necessário para o MCP do DuckDB mais tarde)
-- [ ] Git configurado (`git config --global user.name` / `user.email`)
-- [ ] Pasta `radar-conectividade/` com `CLAUDE.md`, `PLANO.md` e `.claude/agents/`
-- [ ] `venv` criado e ativado; interpretador selecionado no VS Code
-- [ ] `requirements.txt` com o mínimo para começar: `duckdb`, `pandas`, `pyarrow`, `requests` (o resto entra quando cada etapa precisar)
-- [ ] `.gitignore` com `data/raw/`, `.venv/`, `*.duckdb`, `__pycache__/`
-- [ ] `git init`, repositório público no GitHub, primeiro commit e push pelo terminal
+- [x] Git configurado (`git config --global user.name` / `user.email`)
+- [x] Pasta `radar-conectividade/` com `CLAUDE.md`, `PLANO.md` e `.claude/agents/`
+- [x] `venv` criado e ativado; interpretador selecionado no VS Code
+- [x] `requirements.txt` com o mínimo para começar: `duckdb`, `pandas`, `pyarrow`, `requests` (o resto entra quando cada etapa precisar)
+- [x] `.gitignore` com `data/raw/`, `.venv/`, `*.duckdb`, `__pycache__/`
+- [x] `git init`, repositório público no GitHub, primeiro commit e push pelo terminal
 
 **Pronto quando:** `python -c "import duckdb; print(duckdb.__version__)"` funciona no venv e o repositório aparece no GitHub.
 **Aprender:** o que é um venv, para que serve o `.gitignore`, o ciclo `add → commit → push`.
