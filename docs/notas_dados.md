@@ -3,7 +3,7 @@
 Caderno da Etapa 2 (Exploração). Registra o que foi **verificado** nos arquivos, o que foi **decidido** e o que ainda está **em aberto**.
 Regra: só entram números vistos em saídas reais; hipóteses e propostas ficam marcadas como tal.
 
-**Status (28/11/2026):** todas as bases perfiladas com o subagente `data-profiler` (números principais conferidos de novo na conversa principal); glossário e PDF de densidades lidos. Etapa 2 pronta para fechar. O mapa dos indicadores está na seção 9.
+**Status (28/11/2026):** Etapa 2 concluída (todas as bases perfiladas; glossário lido; mapa dos indicadores na seção 9). Etapa 3 em andamento: camada clean (`sql/01_clean.sql`) pronta e revisada pelo `sql-reviewer`; pendências na seção 10.
 
 ---
 
@@ -201,8 +201,29 @@ Chave de todos os joins: código IBGE de 7 dígitos como texto (`cod_ibge`). Nom
 
 ---
 
-## 10. Próximos passos
+## 10. Pendências para as próximas etapas
 
-1. Fechar a Etapa 2: marcar o `PLANO.md` e fazer o commit.
-2. Propor ajustes no `CLAUDE.md` (arquivo separado): "Anatel pode ter 5.570" não procede em 2026; HHI por CNPJ dentro de "Outros"; Starlink em "Outros"; densidade por habitante vs. a oficial por domicílio.
-3. Etapa 3: `src/build.py` e `sql/01_clean.sql` a partir das seções 3 a 6.
+Vindas da revisão do `sql/01_clean.sql` pelo subagente `sql-reviewer` (28/11/2026).
+
+**`src/checks.py` (Etapa 5):**
+
+- `cod_ibge` único e com 7 dígitos em `clean_populacao`, `clean_censo_domicilios` e `clean_censo_renda`.
+- `populacao_2026` > 0 em todos os municípios (é o denominador da densidade).
+- 6 linhas por município na tabela 9922 e 2 na 10295 antes do pivô (protege contra duplicatas que o `max(...) FILTER` esconderia).
+- Nenhum `grupo_economico` NULL em `clean_acessos`.
+- Vivo (`is_vivo`) com acessos > 0 em agosto/2026.
+- Uma linha por mês em `clean_anatel_total`.
+- Somas mensais de `clean_acessos` = `clean_anatel_total`, com tolerância para a diferença conhecida de jan–mar/2026 (seção 3).
+
+**Etapa 4 (indicadores):**
+
+- Guardar o mês de referência (2026-08-01) e o de comparação (2025-08-01) num lugar só (ex.: uma tabela de parâmetros), em vez de repetir as datas.
+- Usar `NULLIF(denominador, 0)` nas divisões.
+- Crescimento em 12 meses: juntar por `mes - INTERVAL 12 MONTH` em vez de `LAG(12)`. O `LAG` conta linhas, não meses, e erraria em municípios com meses faltando (ex.: Boa Esperança do Norte, que só aparece a partir de abril/2026). O CLAUDE.md fala em `LAG`: decidir na Etapa 4.
+
+---
+
+## 11. Próximos passos
+
+1. Etapa 3: instalar o MCP do DuckDB e fechar a etapa (PLANO e commit). A camada clean está pronta e revisada.
+2. Etapa 4: `sql/02_indicadores.sql` a partir do mapa da seção 9 e das pendências da seção 10.
