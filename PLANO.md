@@ -48,13 +48,13 @@ Regra geral: uma etapa por vez, um arquivo por vez, commit ao fim de cada etapa.
 **Aprender:** CTEs, `CREATE OR REPLACE TABLE`, conectar Python ao DuckDB.
 
 ### Etapa 4: Indicadores (3–4 h)
-- [ ] `sql/02_indicadores.sql`, uma linha por município no mês de referência:
+- [x] `sql/02_indicadores.sql`, uma linha por município no mês de referência:
   - acessos totais, densidade (acessos ÷ população × 100), % fibra, % satélite
   - participação da Vivo, número de prestadoras, HHI
   - crescimento em 12 meses (`LAG`)
   - do IBGE: população, domicílios, domicílios urbanos, % rural, renda domiciliar per capita
   - domicílios sem banda larga (domicílios − acessos, mínimo 0)
-- [ ] Chamar o `sql-reviewer`
+- [x] Chamar o `sql-reviewer`
 
 **Pronto quando:** dá para consultar qualquer município e os números fazem sentido (testar com 3 municípios que você conhece).
 **Aprender:** window functions (`LAG`, `SUM() OVER`), joins pelo código IBGE, por que a granularidade importa.
