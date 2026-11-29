@@ -86,7 +86,10 @@ def carregar_malha() -> dict:
         return json.load(arquivo)
 
 
-@st.cache_data
+# max_entries=64: guarda só os 64 recortes usados mais recentemente. Sem limite, cada
+# município localizado criaria uma entrada nova, e num app público a memória do
+# servidor cresceria sem parar. As combinações de modo e UF (no máximo 56) cabem.
+@st.cache_data(max_entries=64)
 def malha_e_enquadramento(codigos: tuple[str, ...]) -> tuple[dict, dict, float]:
     """Recorta a malha nos municípios pedidos e calcula o centro e o zoom do mapa.
 

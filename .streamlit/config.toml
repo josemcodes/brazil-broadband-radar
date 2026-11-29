@@ -1,0 +1,11 @@
+# Configuração do Streamlit para o app no ar (Streamlit Community Cloud) e local.
+
+[client]
+# Se o app quebrar, o visitante vê só o tipo do erro; os detalhes (caminhos de
+# pastas, trechos de código, traceback) vão para o log do servidor. O padrão do
+# Streamlit 1.67 é "full", que mostraria tudo para qualquer pessoa.
+showErrorDetails = "type"
+
+# Esconde do visitante as opções de desenvolvedor ("rerun", "limpar cache",
+# "deploy"). O menu de configurações, com o modo escuro, continua disponível.
+toolbarMode = "viewer"

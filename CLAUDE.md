@@ -60,6 +60,8 @@ radar-conectividade/
 │   └── sensibilidade.py  # análise de sensibilidade do score (só lê o gold)
 ├── app/
 │   └── streamlit_app.py
+├── .streamlit/
+│   └── config.toml   # app no ar: esconde detalhes de erro e opções de desenvolvedor
 ├── README.md         # em português, com resumo em inglês
 ├── requirements.txt
 ├── .gitignore
