@@ -318,7 +318,7 @@ Cidade grande com fibra da Vivo, metade da densidade típica do Converter, merca
 
 ### Análise de sensibilidade (`python -m src.sensibilidade`)
 
-Cada cenário muda uma coisa só e é comparado com o score oficial: Spearman entre os rankings (com posição média nos empates), quantos do top 20 oficial continuam e a posição do 1º colocado oficial. A linha "oficial" do script dá Spearman 1 e o top 20 inteiro: a fórmula do script reproduz a do `03_score.sql`.
+Cada cenário muda uma coisa só e é comparado com o score padrão (pesos iguais): Spearman entre os rankings (com posição média nos empates), quantos do top 20 padrão continuam e a posição do 1º colocado padrão. A linha "padrão" do script dá Spearman 1 e o top 20 inteiro: a fórmula do script reproduz a do `03_score.sql`.
 
 | Cenário | Expandir: Spearman / top 20 / pos. do 1º | Converter: Spearman / top 20 / pos. do 1º |
 |---|---|---|
@@ -400,7 +400,7 @@ Alternativa não adotada: média geométrica, que penaliza o desequilíbrio. Pod
 
 ## 14. Pesos definidos pelos dados (CRITIC)
 
-Pedido do José (28/11/2026): uma opção no app com pesos definidos pelos dados, em vez de só pesos iguais ou escolhidos à mão. Implementado em `src/pesos.py` → `data/gold/pesos_critic.json`; no app, o seletor "Conjunto de pesos: Iguais (oficial) / Definidos pelos dados (CRITIC) / Personalizados".
+Pedido do José (28/11/2026): uma opção no app com pesos definidos pelos dados, em vez de só pesos iguais ou escolhidos à mão. Implementado em `src/pesos.py` → `data/gold/pesos_critic.json`; no app, o seletor "Conjunto de pesos: Iguais (padrão) / Definidos pelos dados (CRITIC) / Personalizados". O rótulo era "Iguais (oficial)"; virou "padrão" por decisão do José: os pesos iguais são o ponto de partida neutro e a base de comparação, não "o certo", e o CRITIC também não é referência (embute mais escolhas técnicas, mede estrutura e não importância para o negócio, e mudaria a cada atualização dos dados).
 
 ### Natureza de cada indicador (Expandir / Converter)
 

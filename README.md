@@ -37,7 +37,7 @@ Tudo é feito com **dados públicos e agregados por município**: nenhum dado pe
 
 - **Ranking** dos municípios do modo escolhido, com o score de 0 a 100 e os alertas de qualidade de cada um.
 - **Mapa** coroplético colorido pelo score, com filtro por UF.
-- **Pesos ajustáveis:** três conjuntos de pesos: **iguais** (o score oficial), **definidos pelos dados** (método CRITIC) ou **personalizados**, com cada pilar de 0 a 5 (com duas casas decimais). Ao mudar, ranking e mapa se refazem na hora.
+- **Pesos ajustáveis:** três conjuntos de pesos: **iguais** (o padrão), **definidos pelos dados** (método CRITIC) ou **personalizados**, com cada pilar de 0 a 5 (com duas casas decimais). Ao mudar, ranking e mapa se refazem na hora.
 - **Busca** em qualquer um dos 5.571 municípios. Se o município estiver no outro modo ou fora da UF filtrada, o app explica e leva até ele.
 - **Ficha do município:** os indicadores e **de onde vem cada ponto do score**, pilar por pilar, com a mediana do modo para comparar.
 - **Explicações no próprio app:** os modos, os pesos e as colunas do ranking têm um ícone "?" com o que cada um significa, e os alertas têm uma legenda.
@@ -83,7 +83,7 @@ Mercado grande, rede da Vivo já instalada, pouca participação e nenhum concor
 
 ### O ranking depende dos pesos?
 
-Pouco. Uma análise de sensibilidade (`python -m src.sensibilidade`) comparou o ranking oficial com cenários de peso dobrado, sem um pilar e com a renda mediana no lugar da média:
+Pouco. Uma análise de sensibilidade (`python -m src.sensibilidade`) comparou o ranking padrão (pesos iguais) com cenários de peso dobrado, sem um pilar e com a renda mediana no lugar da média:
 
 - A **ordem geral é robusta:** correlação de Spearman entre 0,83 e 0,99 em todos os cenários.
 - **Dobrar o peso de um pilar mexe pouco:** o 1º do Expandir continua em 1º em todos esses cenários.
@@ -162,7 +162,7 @@ No único alvo com sinal, a Vivo cresceu **onde já era forte**: pesos aprendido
 | Concorrência | 25% / 20% | 22,0% | 17,0% |
 | Espaço de conversão | – / 20% | – | 24,6% |
 
-O score oficial continua com pesos iguais, a escolha mais transparente; o CRITIC é uma visão alternativa, e os pesos personalizados deixam cada pessoa testar as suas prioridades.
+O padrão continua com pesos iguais: é o ponto de partida neutro (não supõe que um pilar importa mais) e a base de comparação deste README; o CRITIC é uma visão alternativa, e os pesos personalizados deixam cada pessoa testar as suas prioridades.
 
 ### Alertas
 

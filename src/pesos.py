@@ -4,7 +4,7 @@ Uso, a partir da raiz do projeto e com o venv ativo, depois do build:
     python -m src.pesos
 
 Grava data/gold/pesos_critic.json, que o app oferece como alternativa aos pesos
-iguais. Não muda o score oficial: só propõe outros pesos para os mesmos percentis.
+iguais. Não muda o score padrão (pesos iguais): só propõe outros pesos para os mesmos percentis.
 
 Por que CRITIC, e não um modelo treinado: não há, nos dados públicos, um alvo que diga
 "aqui era uma boa oportunidade". O crescimento dos acessos de 2025 para 2026 não é

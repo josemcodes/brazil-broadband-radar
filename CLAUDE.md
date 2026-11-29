@@ -120,7 +120,7 @@ Os alertas marcam, não excluem; os cortes ficam na CTE `regras` do `sql/03_scor
 - Sentido: mais domicílios urbanos, menos densidade, mais renda e HHI menor são melhores nos dois modos. No Converter entra um quinto pilar, o **espaço de conversão** (participação da Vivo menor é melhor). A presença da Vivo pesa de forma oposta nos dois modos porque define quem está em cada um.
 - Score = média dos percentis × 100.
 - **Começar com pesos iguais entre os pilares.** Depois fazer **análise de sensibilidade**: comparar rankings com pesos diferentes usando correlação de Spearman e documentar o resultado.
-- O score oficial usa pesos iguais. O app oferece também **pesos definidos pelos dados (método CRITIC**, `src/pesos.py`): pesa mais o pilar que varia mais e repete menos os outros. Não há alvo público para "aprender" pesos com um modelo: o teste está em `docs/notas_dados.md`, seção 14.
+- O score padrão usa pesos iguais (no app, "Iguais (padrão)": ponto de partida neutro, não "o certo"). O app oferece também **pesos definidos pelos dados (método CRITIC**, `src/pesos.py`): pesa mais o pilar que varia mais e repete menos os outros. Não há alvo público para "aprender" pesos com um modelo: o teste está em `docs/notas_dados.md`, seção 14.
 - Nada de caixa-preta no MVP: cada ponto do score precisa ser explicável.
 
 ## Checagens de qualidade (src/checks.py)

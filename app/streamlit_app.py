@@ -130,7 +130,7 @@ def malha_e_enquadramento(codigos: tuple[str, ...]) -> tuple[dict, dict, float]:
 def recalcular_score(df: pd.DataFrame, modo: str, pesos: dict[str, float]) -> pd.DataFrame:
     """Score com os pesos escolhidos: média ponderada dos percentis × 100.
 
-    É a mesma fórmula do sql/03_score.sql; com pesos iguais, dá o score oficial
+    É a mesma fórmula do sql/03_score.sql; com pesos iguais, dá o score padrão
     (o src/checks.py confere a fórmula). Os percentis já estão no arquivo gold,
     calculados dentro de cada modo: o app só refaz a média.
     """
@@ -160,7 +160,7 @@ def copiar_valor(origem: str, destino: str) -> None:
 
 
 # Conjuntos de pesos que o usuário pode escolher na barra lateral.
-CONJUNTO_IGUAIS = "Iguais (oficial)"
+CONJUNTO_IGUAIS = "Iguais (padrão)"
 CONJUNTO_CRITIC = "Definidos pelos dados (CRITIC)"
 CONJUNTO_PERSONALIZADO = "Personalizados"
 
@@ -388,7 +388,7 @@ with st.sidebar:
 
     st.subheader("Peso de cada pilar")
 
-    # Conjunto de pesos: iguais (o score oficial), CRITIC (definidos pelos dados) ou
+    # Conjunto de pesos: iguais (o padrão), CRITIC (definidos pelos dados) ou
     # personalizados (o que o usuário ajustar). Se o JSON do CRITIC não existir, a
     # opção some e um aviso explica como gerá-lo.
     tem_critic = carregar_pesos_critic() is not None
@@ -399,10 +399,17 @@ with st.sidebar:
     conjunto = st.radio(
         "Conjunto de pesos", conjuntos, key="conjunto_pesos",
         help=(
-            "**Iguais:** todos os pilares pesam o mesmo; é o score oficial.\n\n"
-            "**Definidos pelos dados (CRITIC):** pesa mais o pilar que varia mais entre os "
-            "municípios (ajuda a separá-los) e que repete menos os outros (traz informação "
-            "nova). Calculado só a partir dos dados, sem opinião.\n\n"
+            "**Iguais (padrão):** todos os pilares pesam o mesmo. É o ponto de partida neutro, "
+            "sem supor que um pilar importa mais, e a base de comparação do README e da análise "
+            "de sensibilidade.\n\n"
+            "**Definidos pelos dados (CRITIC):** uma ponderação **estrutural**, calculada só a "
+            "partir de como os indicadores se distribuem entre os municípios. Pesa mais o pilar "
+            "que combina duas coisas: **dispersão** (varia mais, então ajuda a separar os "
+            "municípios) e **não redundância** (repete pouco os outros pilares, então traz "
+            "informação nova).\n\n"
+            "**Não é um modelo preditivo:** não prevê demanda, crescimento nem conversão de "
+            "clientes, e não diz qual pilar \"importa mais\" para o negócio. Não há, nos dados "
+            "públicos, um resultado observado que permita treinar um modelo assim.\n\n"
             "**Personalizados:** mexer em qualquer peso abaixo leva para cá."
         ),
     )

@@ -4,14 +4,14 @@ Uso, a partir da raiz do projeto e com o venv ativo, depois do build:
     python -m src.sensibilidade
 
 Pergunta: se as escolhas do score fossem outras (pesos, renda média ou mediana),
-o ranking mudaria muito? Cada cenário muda UMA coisa em relação ao score oficial
+o ranking mudaria muito? Cada cenário muda UMA coisa em relação ao score padrão (pesos iguais)
 e é comparado com ele por três medidas, em cada modo:
-  - Spearman entre o ranking do cenário e o oficial (1 = mesma ordem);
-  - quantos do top 20 oficial continuam no top 20;
-  - em que posição fica o 1º colocado oficial.
+  - Spearman entre o ranking do cenário e o padrão (1 = mesma ordem);
+  - quantos do top 20 padrão continuam no top 20;
+  - em que posição fica o 1º colocado padrão.
 
 Lê só o arquivo gold (o mesmo que o app vai ler). Não escreve nada: não faz
-parte da pipeline e não muda o score oficial.
+parte da pipeline e não muda o score padrão.
 """
 
 import json
@@ -38,7 +38,7 @@ PESOS_IGUAIS = {pilar: 1.0 for pilar in PILARES}
 
 def montar_cenarios() -> list[tuple[str, dict[str, float], str]]:
     """Lista de (nome, pesos, coluna da renda). Cada cenário muda uma coisa só."""
-    cenarios = [("oficial (pesos iguais)", PESOS_IGUAIS, "p_renda")]
+    cenarios = [("padrão (pesos iguais)", PESOS_IGUAIS, "p_renda")]
     for pilar in PILARES:
         cenarios.append((f"peso 2x: {pilar}", {**PESOS_IGUAIS, pilar: 2.0}, "p_renda"))
     for pilar in PILARES:
@@ -83,7 +83,7 @@ def carregar(con: duckdb.DuckDBPyConnection) -> None:
 
 
 def comparar(con: duckdb.DuckDBPyConnection, expressao: str) -> list[tuple]:
-    """Compara o ranking de um cenário com o oficial. Uma linha por modo."""
+    """Compara o ranking de um cenário com o padrão (pesos iguais). Uma linha por modo."""
     # Spearman = correlação de Pearson calculada sobre as POSIÇÕES. Com empates, a
     # definição usa a posição média do bloco empatado: rank() dá a primeira posição
     # do bloco; somando (tamanho do bloco − 1) / 2, chega-se à média.
@@ -91,24 +91,24 @@ def comparar(con: duckdb.DuckDBPyConnection, expressao: str) -> list[tuple]:
     return con.execute(
         f"""
         WITH s AS (
-            SELECT modo, posicao_no_modo AS pos_oficial, score AS score_oficial,
+            SELECT modo, posicao_no_modo AS pos_padrao, score AS score_padrao,
                    {expressao} AS score_cenario
             FROM base
         ),
         r AS (
             SELECT *,
-                   rank() OVER (PARTITION BY modo ORDER BY score_oficial DESC)
-                     + (count(*) OVER (PARTITION BY modo, score_oficial) - 1) / 2.0 AS r_oficial,
+                   rank() OVER (PARTITION BY modo ORDER BY score_padrao DESC)
+                     + (count(*) OVER (PARTITION BY modo, score_padrao) - 1) / 2.0 AS r_padrao,
                    rank() OVER (PARTITION BY modo ORDER BY score_cenario DESC)
                      + (count(*) OVER (PARTITION BY modo, score_cenario) - 1) / 2.0 AS r_cenario,
                    rank() OVER (PARTITION BY modo ORDER BY score_cenario DESC) AS pos_cenario
             FROM s
         )
         SELECT modo,
-               round(corr(r_oficial, r_cenario), 3)                                AS spearman,
-               count(*) FILTER (WHERE pos_oficial <= 20 AND pos_cenario <= 20)     AS top20_mantidos,
-               count(*) FILTER (WHERE pos_oficial <= 20)                           AS top20_oficial,
-               min(pos_cenario) FILTER (WHERE pos_oficial = 1)                     AS pos_do_1o
+               round(corr(r_padrao, r_cenario), 3)                                AS spearman,
+               count(*) FILTER (WHERE pos_padrao <= 20 AND pos_cenario <= 20)     AS top20_mantidos,
+               count(*) FILTER (WHERE pos_padrao <= 20)                           AS top20_padrao,
+               min(pos_cenario) FILTER (WHERE pos_padrao = 1)                     AS pos_do_1o
         FROM r
         GROUP BY modo
         """
@@ -202,9 +202,9 @@ def main() -> None:
                         ("pesos CRITIC (dados)", spearman, f"{mantidos} de {top20}", pos_1o)
                     )
 
-    print("== Análise de sensibilidade: cada cenário comparado com o score oficial ==")
-    print("   spearman: 1 = mesma ordem; top20: quantos do top 20 oficial continuam;")
-    print("   pos_do_1o: posição do 1º colocado oficial no cenário")
+    print("== Análise de sensibilidade: cada cenário comparado com o score padrão (pesos iguais) ==")
+    print("   spearman: 1 = mesma ordem; top20: quantos do top 20 padrão continuam;")
+    print("   pos_do_1o: posição do 1º colocado padrão no cenário")
     for modo in ("Expandir", "Converter"):
         print()
         print(f"-- {modo}")
