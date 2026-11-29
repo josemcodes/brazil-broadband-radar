@@ -7,5 +7,14 @@
 showErrorDetails = "type"
 
 # Esconde do visitante as opções de desenvolvedor ("rerun", "limpar cache",
-# "deploy"). O menu de configurações, com o modo escuro, continua disponível.
+# "deploy"). Ficam só "Print" e "Record screen".
 toolbarMode = "viewer"
+
+[theme]
+# O app abre no modo escuro para todo visitante, qualquer que seja o tema do
+# sistema operacional dele. Efeito colateral: com um tema definido aqui, o
+# Streamlit tira do menu os botões System / Light / Dark (testado na 1.67), então
+# o tema fica fixo. O mapa mantém o fundo claro: a escala
+# vai do amarelo (score baixo) ao azul-marinho (score alto), e num fundo escuro
+# os melhores municípios sumiriam.
+base = "dark"
