@@ -4,7 +4,7 @@
 
 Dados da Anatel (acessos de banda larga fixa), do IBGE (Censo 2022 e estimativas de população) e do Ipea (malha municipal). A operadora escolhida como referência para o estudo é a Vivo.
 
-App: *em breve* (o link entra aqui depois do deploy no Streamlit Community Cloud).
+**App no ar:** [brazil-broadband-radar.streamlit.app](https://brazil-broadband-radar.streamlit.app/)
 
 ![Visão geral do app: filtros e pesos na barra lateral, ranking do modo Expandir com os alertas e o mapa de oportunidades](docs/img/app_visao_geral.png)
 
