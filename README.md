@@ -230,8 +230,8 @@ Requer Python 3.11 ou mais novo. Os arquivos que o app usa (`data/gold/`) já es
 **1. Ambiente**
 
 ```bash
-git clone <url-deste-repositório>
-cd radar-conectividade
+git clone https://github.com/josemcodes/brazil-broadband-radar.git
+cd brazil-broadband-radar
 python -m venv .venv
 .venv\Scripts\activate          # Windows (no Linux/macOS: source .venv/bin/activate)
 pip install -r requirements.txt
@@ -268,8 +268,10 @@ streamlit run app/streamlit_app.py
 ## Estrutura do repositório
 
 ```
-radar-conectividade/
-├── app/streamlit_app.py      # o app
+brazil-broadband-radar/
+├── app/
+│   ├── streamlit_app.py      # o app
+│   └── requirements.txt      # só o que o app usa (o deploy instala este)
 ├── .streamlit/config.toml    # tema escuro; esconde do visitante os detalhes de erro e as opções de desenvolvedor
 ├── sql/
 │   ├── 01_clean.sql          # limpeza das bases (camada clean)

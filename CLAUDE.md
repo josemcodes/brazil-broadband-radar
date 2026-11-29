@@ -59,7 +59,8 @@ radar-conectividade/
 │   ├── checks.py     # checagens de qualidade
 │   └── sensibilidade.py  # análise de sensibilidade do score (só lê o gold)
 ├── app/
-│   └── streamlit_app.py
+│   ├── streamlit_app.py
+│   └── requirements.txt  # só as dependências do app (o Streamlit Cloud instala este)
 ├── .streamlit/
 │   └── config.toml   # app no ar: tema escuro fixo; esconde detalhes de erro e opções de desenvolvedor
 ├── README.md         # em português, com resumo em inglês
