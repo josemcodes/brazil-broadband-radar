@@ -153,7 +153,9 @@ A oportunidade existe, mas não é conectar casas novas: é **tirar clientes de 
 
 ### Pesos: iguais, definidos pelos dados ou personalizados
 
-**Por que não um modelo para "aprender" os pesos (testado).** Um modelo precisa de um alvo que diga "aqui era uma boa oportunidade". Testei o que existe nos dados públicos: o crescimento de 2025 para 2026, previsto a partir dos pilares de 2025, com validação cruzada.
+**Por que não um modelo para "aprender" os pesos (testado).** Ter muitos dados medidos não basta: um modelo aprende pesos comparando as entradas com um **resultado que aconteceu de verdade**. No preço de imóveis, por exemplo, cada casa vendida tem área, quartos e bairro (entradas) e o preço da venda (resultado), e o peso da área sai de quanto ela explica os preços. Aqui há entradas de sobra para 5.570 municípios, mas nenhum dado público diz "entrar neste município deu certo". E o score não pode fazer esse papel: ele é calculado com os pesos escolhidos, e um modelo treinado para prevê-lo só devolveria esses mesmos pesos.
+
+Testei o candidato mais próximo de um resultado nos dados públicos: o crescimento de 2025 para 2026, previsto a partir dos pilares de 2025, com validação cruzada.
 
 | Alvo (por 100 domicílios) | R² | Leitura |
 |---|---|---|
@@ -161,7 +163,7 @@ A oportunidade existe, mas não é conectar casas novas: é **tirar clientes de 
 | Novos acessos de fibra (Expandir) | 0,004 | idem |
 | Novos acessos de fibra da Vivo (Converter) | 0,31 | há sinal, mas com o sentido invertido |
 
-No único alvo com sinal, a Vivo cresceu **onde já era forte**: pesos aprendidos dele puniriam o espaço de conversão, ou seja, mediriam a estratégia passada da Vivo, não a oportunidade. Com dados públicos, não há alvo que justifique pesos aprendidos.
+No único alvo com sinal, a Vivo cresceu **onde já era forte**: pesos aprendidos dele puniriam o espaço de conversão, ou seja, mediriam a estratégia passada da Vivo, não a oportunidade. Com dados públicos, não há alvo que justifique pesos aprendidos: os pesos só podem ser **escolhidos e testados** (análise de sensibilidade). Dentro de uma operadora, o resultado existe (adesão depois que a rede chegou, receita e custo por casa, cancelamento), e com esse histórico os pesos poderiam ser aprendidos, lembrando que um modelo mede o que andou junto com o sucesso no passado, o que não é necessariamente a causa dele.
 
 **Pesos definidos pelos dados: CRITIC.** Sem alvo, o app oferece, como opção, pesos tirados da estrutura dos próprios dados (`src/pesos.py`): peso = desvio-padrão do indicador × soma de (1 − correlação com os outros). Pesa mais o pilar que **varia mais** entre os municípios e que **repete menos** os outros. Antes do cálculo, cada indicador é tratado conforme a sua distribuição: log nos domicílios urbanos (assimetria de 16, o maior município tem 164 vezes a mediana) e na renda; densidade, HHI e participação da Vivo ficam como estão.
 
