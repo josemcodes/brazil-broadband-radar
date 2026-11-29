@@ -268,7 +268,7 @@ O projeto foi feito com o **Claude Code** (assistente de programação da Anthro
 ```
 radar-conectividade/
 ├── app/streamlit_app.py      # o app
-├── .streamlit/config.toml    # esconde do visitante os detalhes de erro e as opções de desenvolvedor
+├── .streamlit/config.toml    # tema escuro; esconde do visitante os detalhes de erro e as opções de desenvolvedor
 ├── sql/
 │   ├── 01_clean.sql          # limpeza das bases (camada clean)
 │   ├── 02_indicadores.sql    # mediana de 3 meses e indicadores por município

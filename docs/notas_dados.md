@@ -376,7 +376,7 @@ Lê só `data/gold/` (Parquet e GeoJSON), com `@st.cache_data`: o Streamlit roda
 | **Mapa** | Abaixo do ranking (pedido do José). Só os municípios do modo e da UF, escala de cor fixa (0 a 100), `choropleth_map` (WebGL). O município localizado ganha borda vermelha e zoom. Tamanho enviado ao navegador: 6,8 MB no Expandir do Brasil inteiro, 0,8 MB no Converter, 0,1 MB numa UF; o José achou a velocidade boa. |
 | **Ficha** | Oito indicadores, a decomposição do score pilar por pilar (valor, mediana do modo, percentil e pontos, que acompanham os pesos escolhidos e somam o score) e os alertas com uma explicação cada. |
 
-**Modo escuro:** já vem no Streamlit (menu ⋮ → Settings → Theme; o padrão segue o sistema). O fundo do mapa (`carto-positron`) continua claro no modo escuro; trocar para `carto-darkmatter` com `st.context.theme.type` é uma linha, deixada de lado por decisão do José.
+**Modo escuro:** é o tema **fixo** do app (`[theme] base = "dark"` em `.streamlit/config.toml`), para todo visitante ver o app como nos prints do README. Testado na 1.67 com o sistema em modo claro: o app abre escuro, mas o Streamlit tira do menu ⋮ os botões System / Light / Dark sempre que um tema é definido no arquivo. Não existe a opção "padrão escuro com troca livre" (as seções `[theme.light]` e `[theme.dark]` só mudam as cores de cada tema). O José preferiu o escuro fixo a seguir o sistema. O fundo do mapa (`carto-positron`) continua claro de propósito: a escala YlGnBu termina em azul-marinho, e num fundo escuro (`carto-darkmatter`) os municípios de score mais alto sumiriam.
 
 ### O score é compensatório
 

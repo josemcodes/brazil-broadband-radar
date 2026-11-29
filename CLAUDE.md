@@ -61,7 +61,7 @@ radar-conectividade/
 ├── app/
 │   └── streamlit_app.py
 ├── .streamlit/
-│   └── config.toml   # app no ar: esconde detalhes de erro e opções de desenvolvedor
+│   └── config.toml   # app no ar: tema escuro fixo; esconde detalhes de erro e opções de desenvolvedor
 ├── README.md         # em português, com resumo em inglês
 ├── requirements.txt
 ├── .gitignore
