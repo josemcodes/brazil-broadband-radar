@@ -294,7 +294,9 @@ radar-conectividade/
 
 ## Como usei IA no projeto
 
-O projeto foi feito com o **Claude Code** (assistente de programação da Anthropic) como par de programação, com uma regra central, escrita no arquivo de instruções do projeto (`CLAUDE.md`): **eu precisava entender cada linha, não só ter código funcionando.** Na prática:
+**O que é meu e o que é da IA.** Este projeto foi feito com auxílio de IA, tanto nas sugestões quanto na implementação. A ideia é minha: a pergunta de negócio, o desenho da pipeline (raw → clean → gold → app, com o processamento em SQL), a escolha das fontes (Anatel e IBGE) e o score por pilares com os modos Expandir e Converter. A IA sugeriu refinamentos de método, como a mediana de 3 meses e os pesos CRITIC, e eu decidia com base nos números. A maior parte do código foi escrita pela IA, mas com níveis diferentes de domínio meu. Em SQL, Python, pandas e estatística, que eu já conhecia, eu lia, questionava e testava cada parte. DuckDB(Apesar de no final das contas ser SQL) e Streamlit eu não conhecia.
+
+A IA utilizada foi principalmente o **Claude Code**, usado como par de programação com uma regra central, escrita no arquivo de instruções do projeto (`CLAUDE.md`): **eu precisava entender cada linha, não só ter código funcionando.** Na prática:
 
 - **Um arquivo por vez.** Antes de cada arquivo, a IA explicava o que ele faz e por quê; eu confirmava antes de seguir. Os arquivos maiores (SQL, checagens, app) foram escritos em partes, cada uma testada antes da próxima.
 - **Inspecionar antes de assumir e nunca inventar números.** Nenhum nome de coluna, separador ou resultado foi presumido: cada número deste README saiu de uma consulta ao banco, registrada em `docs/notas_dados.md`.
@@ -312,8 +314,6 @@ O projeto foi feito com o **Claude Code** (assistente de programação da Anthro
 - **Mediana que deixava passar um pico.** A primeira versão da mediana de 3 meses ignorava os meses não enviados, e um provedor que só declarou em agosto passava com o valor inteiro. Pego na conferência dos resultados: em Marco/CE, a regra "mês não enviado = 0" levou os acessos de 21.519 para 6.259.
 - **Nulo que virava zero.** A função `greatest` do SQL ignora valores nulos, e um município sem dado do Censo apareceria com "0 domicílios sem banda larga" em vez de "sem dado". Pego numa consulta de teste e corrigido com uma condição explícita.
 - **Código que só rodava numa versão mais nova do Python.** Duas vezes a IA escreveu um recurso do Python 3.12 num projeto que exige rodar no 3.11. Pego na revisão e reescrito de forma compatível.
-
-<!-- A incluir: frase do José, com as palavras dele, sobre quem escreveu o quê no código. -->
 
 ---
 
