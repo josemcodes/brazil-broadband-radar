@@ -140,6 +140,17 @@ Cada pilar mede uma coisa só, para que o tamanho do município e a falta de int
 1. Cada indicador vira **percentil** (de 0 a 1) **dentro do seu modo**, já no sentido em que 1 é a melhor oportunidade. O percentil põe reais, HHI e acessos por habitante na mesma escala e impede que valores extremos distorçam a nota. Dentro do modo porque a mediana de domicílios urbanos é 38.084 no Converter e 2.185 no Expandir.
 2. **Score = média dos percentis × 100**, com **pesos iguais** (25% por pilar no Expandir, 20% no Converter). No app, os pesos são ajustáveis.
 
+### Como ler o score: um pilar forte compensa um fraco
+
+O score é uma soma: um pilar forte compensa um fraco, e por isso dois municípios com a mesma nota podem ser oportunidades de tipos diferentes. Exemplo encontrado testando o app: **Abadia dos Dourados/MG** (Expandir, score 54,7).
+
+- **Saturação: percentil 0,16, ou 4,0 de 25 pontos.** Quase todos já têm internet (31,3 acessos por 100 habitantes).
+- **Concorrência: percentil 0,86, ou 21,6 de 25 pontos.** O mercado está espalhado entre provedores pequenos (HHI de 2.744).
+
+A oportunidade existe, mas não é conectar casas novas: é **tirar clientes de provedores pequenos**. A soma junta os dois tipos num número só; a ficha do município mostra de onde veio cada ponto.
+
+**Os pilares não se anulam entre si.** O caso de Abadia não é regra: saturação e concorrência são quase independentes (correlação de −0,05 no Expandir e de 0,18 no Converter) e discordam muito (percentis a mais de 0,5 de distância) em 26,5% e 21,3% dos municípios, perto dos 25% esperados por acaso. O único par que puxa em sentidos opostos é **saturação × renda** (−0,59 e −0,60): cidades mais ricas já são mais conectadas, e por isso é raro um município ter as duas notas altas.
+
 ### Pesos: iguais, definidos pelos dados ou personalizados
 
 **Por que não um modelo para "aprender" os pesos (testado).** Um modelo precisa de um alvo que diga "aqui era uma boa oportunidade". Testei o que existe nos dados públicos: o crescimento de 2025 para 2026, previsto a partir dos pilares de 2025, com validação cruzada.
@@ -189,6 +200,12 @@ A chave entre todas as bases é o **código IBGE do município (7 dígitos)**. A
 
 ---
 
+## Stack
+
+**Python 3.11, DuckDB (SQL), pandas, Streamlit e Plotly.** O DuckDB roda SQL direto sobre os CSVs da Anatel (o ZIP tem ~1 GB), sem servidor de banco de dados, e grava o resultado em Parquet, um formato compacto que o app abre rápido. Por isso a limpeza, os indicadores e o score são SQL: cada passo é uma consulta que dá para ler, revisar e refazer. O pandas fica só nas bordas (planilha do IBGE, pesos CRITIC e app). O Streamlit faz o app inteiro em Python, com publicação gratuita no Streamlit Community Cloud, e o Plotly desenha o mapa direto do GeoJSON; geobr e geopandas só geram a malha, uma vez, e não entram no app. As versões ficam fixas no `requirements.txt` (o DuckDB na 1.5.6, a mesma do servidor MCP usado para consultar o banco), para que tudo rode igual em outra máquina.
+
+---
+
 ## Limitações
 
 - **Acesso não é cobertura.** Os dados mostram contratos de banda larga, não onde a rede chega.
@@ -197,7 +214,7 @@ A chave entre todas as bases é o **código IBGE do município (7 dígitos)**. A
 - **A mediana de 3 meses tem limites.** O último mês da janela (setembro de 2026) está incompleto, e para quem não o enviou a mediana vira o menor valor entre julho e agosto (0,33% dos acessos de 2026). Quedas que duram a janela inteira não são corrigidas.
 - **Anos diferentes.** Domicílios e renda são do Censo 2022; acessos e população, de 2026. "Domicílios sem banda larga" é uma aproximação: em 360 municípios os acessos já passam dos domicílios de 2022, e o indicador fica em zero.
 - **O município é uma média:** a sede urbana e a área rural se misturam.
-- **O score é compensatório:** um ponto forte compensa um fraco, e o modelo não trata combinações. Exemplo: um município saturado mas com mercado pulverizado é uma oportunidade de tomar clientes de provedores pequenos, não de conectar casas novas; a ficha mostra a diferença. Saturação e renda puxam em sentidos opostos (correlação de −0,6): cidades mais ricas são mais conectadas.
+- **O score é compensatório:** um ponto forte compensa um fraco, e o modelo não trata combinações (exemplo em "Como ler o score"). Uma média geométrica penalizaria o desequilíbrio; fica como próximo passo.
 - **Os pesos e os cortes dos alertas são escolhas**, testadas pela análise de sensibilidade, não verdades.
 - **A malha do mapa é simplificada** para caber no navegador: há pequenas frestas nas divisas, visíveis só com zoom.
 - **Boa Esperança do Norte/MT** (criado em 2025) fica sem score, por não existir no Censo 2022.
@@ -237,23 +254,6 @@ streamlit run app/streamlit_app.py
 
 ---
 
-## Como usei IA no projeto
-
-O projeto foi feito com o **Claude Code** (assistente de programação da Anthropic) como par de programação, com uma regra central, escrita no arquivo de instruções do projeto (`CLAUDE.md`): **eu precisava entender cada linha, não só ter código funcionando.** Na prática:
-
-- **Um arquivo por vez.** Antes de cada arquivo, a IA explicava o que ele faz e por quê; eu confirmava antes de seguir. Os arquivos maiores (SQL, checagens, app) foram escritos em partes, cada uma testada antes da próxima.
-- **Inspecionar antes de assumir e nunca inventar números.** Nenhum nome de coluna, separador ou resultado foi presumido: cada número deste README saiu de uma consulta ao banco, registrada em `docs/notas_dados.md`.
-- **As decisões foram minhas, com evidência.** As escolhas de método (HHI por CNPJ, renda média, mediana de 3 meses, regra dos modos, pesos iguais) foram apresentadas com os números que as sustentavam, e eu decidia. Testei o score com municípios que conheço (Itajubá, Maria da Fé e São Paulo), e o uso do app gerou mudanças: a busca escondia as cidades do modo Converter, os alertas eram pouco claros e o score, compensatório, precisava de explicação.
-
-**Dois subagentes, só de leitura** (configurados em `.claude/agents/`):
-
-- **`data-profiler`:** perfilou cada base nova antes de qualquer código depender dela (Anatel, IBGE, malha municipal). Na malha, por exemplo, ele mediu que o código do município vem como número decimal e que, depois de convertido para texto de 7 dígitos, os 5.571 municípios cruzam 100% com os dados do score.
-- **`sql-reviewer`:** revisou cada arquivo SQL depois de escrito. Ele aponta problemas e explica o porquê, sem reescrever; as correções eram discutidas e feitas comigo. Exemplos do que ele pegou: uma data de referência errada zeraria os indicadores em silêncio (virou uma checagem), um valor nulo receberia o melhor percentil do ranking, e o arquivo do app podia ficar desatualizado sem ninguém perceber.
-
-**MCP do DuckDB, só de leitura:** permitiu à IA consultar o banco diretamente para validar resultados (contagens, distribuições, casos extremos), sem poder alterá-lo. Quem escreve no banco é sempre o `src/build.py`.
-
----
-
 ## Próximos passos
 
 - **Modelo de penetração esperada (V2):** prever quanta internet um município deveria ter, dada a renda, os domicílios, o % rural e a região, sem nenhuma variável da Vivo, e usar "previsto − real" como espaço para crescer, explicado com SHAP. Avaliar a tabela 9936 do Censo 2022 (domicílios com internet) como referência independente para separar sub-declaração de falta real de internet.
@@ -287,6 +287,31 @@ radar-conectividade/
 ├── requirements.txt
 └── CLAUDE.md                 # instruções do projeto para o assistente de IA
 ```
+
+---
+
+## Como usei IA no projeto
+
+O projeto foi feito com o **Claude Code** (assistente de programação da Anthropic) como par de programação, com uma regra central, escrita no arquivo de instruções do projeto (`CLAUDE.md`): **eu precisava entender cada linha, não só ter código funcionando.** Na prática:
+
+- **Um arquivo por vez.** Antes de cada arquivo, a IA explicava o que ele faz e por quê; eu confirmava antes de seguir. Os arquivos maiores (SQL, checagens, app) foram escritos em partes, cada uma testada antes da próxima.
+- **Inspecionar antes de assumir e nunca inventar números.** Nenhum nome de coluna, separador ou resultado foi presumido: cada número deste README saiu de uma consulta ao banco, registrada em `docs/notas_dados.md`.
+- **As decisões foram minhas, com evidência.** As escolhas de método (HHI por CNPJ, renda média, mediana de 3 meses, regra dos modos, pesos iguais) foram apresentadas com os números que as sustentavam, e eu decidia. Testei o score com municípios que conheço (Itajubá, Maria da Fé e São Paulo), e o uso do app gerou mudanças: a busca escondia as cidades do modo Converter, os alertas eram pouco claros e o score, compensatório, precisava de explicação.
+
+**Dois subagentes, só de leitura** (configurados em `.claude/agents/`):
+
+- **`data-profiler`:** perfilou cada base nova antes de qualquer código depender dela (Anatel, IBGE, malha municipal). Na malha, por exemplo, ele mediu que o código do município vem como número decimal e que, depois de convertido para texto de 7 dígitos, os 5.571 municípios cruzam 100% com os dados do score.
+- **`sql-reviewer`:** revisou cada arquivo SQL depois de escrito. Ele aponta problemas e explica o porquê, sem reescrever; as correções eram discutidas e feitas comigo. Exemplos do que ele pegou: uma data de referência errada zeraria os indicadores em silêncio (virou uma checagem), um valor nulo receberia o melhor percentil do ranking, e o arquivo do app podia ficar desatualizado sem ninguém perceber.
+
+**MCP do DuckDB, só de leitura:** permitiu à IA consultar o banco diretamente para validar resultados (contagens, distribuições, casos extremos), sem poder alterá-lo. Quem escreve no banco é sempre o `src/build.py`.
+
+**Erros da IA que a revisão pegou.** A IA também erra, e alguns erros não dão mensagem nenhuma: o resultado só sai errado. Três exemplos deste projeto:
+
+- **Mediana que deixava passar um pico.** A primeira versão da mediana de 3 meses ignorava os meses não enviados, e um provedor que só declarou em agosto passava com o valor inteiro. Pego na conferência dos resultados: em Marco/CE, a regra "mês não enviado = 0" levou os acessos de 21.519 para 6.259.
+- **Nulo que virava zero.** A função `greatest` do SQL ignora valores nulos, e um município sem dado do Censo apareceria com "0 domicílios sem banda larga" em vez de "sem dado". Pego numa consulta de teste e corrigido com uma condição explícita.
+- **Código que só rodava numa versão mais nova do Python.** Duas vezes a IA escreveu um recurso do Python 3.12 num projeto que exige rodar no 3.11. Pego na revisão e reescrito de forma compatível.
+
+<!-- A incluir: frase do José, com as palavras dele, sobre quem escreveu o quê no código. -->
 
 ---
 
