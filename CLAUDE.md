@@ -17,7 +17,7 @@ O app tem **dois modos de decisão**, porque a presença da Vivo e a concorrênc
 
 Cada município cai em um modo só (ou em "Sem dados", se faltar algum indicador do score).
 
-O passo a passo do MVP está em `PLANO.md`. Trabalhe sempre na etapa que o José indicar e, ao concluir uma etapa, lembre-o de marcar os itens e fazer o commit.
+O passo a passo do MVP está em `PLANO.md` (arquivo local, fora do Git). Trabalhe sempre na etapa que o José indicar e, ao concluir uma etapa, lembre-o de marcar os itens e fazer o commit.
 
 ## Como trabalhar comigo (regras para o Claude)
 
