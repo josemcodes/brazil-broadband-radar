@@ -15,5 +15,3 @@ __pycache__/
 .env
 .claude/settings.local.json
 
-# Plano de trabalho pessoal (checklist das etapas): fica só no computador
-PLANO.md
