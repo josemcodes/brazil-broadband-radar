@@ -1,6 +1,3 @@
-# Brazil Broadband Radar
-
-Projeto de portfólio do José Rezek (estudante de ADS, foco em dados e IA aplicada), feito para a candidatura ao Programa de Estágio Vivo 2027.
 
 ## Objetivo
 
@@ -17,20 +14,6 @@ O app tem **dois modos de decisão**, porque a presença da Vivo e a concorrênc
 
 Cada município cai em um modo só (ou em "Sem dados", se faltar algum indicador do score).
 
-O passo a passo do MVP está em `PLANO.md` (arquivo local, fora do Git). Trabalhe sempre na etapa que o José indicar e, ao concluir uma etapa, lembre-o de marcar os itens e fazer o commit.
-
-## Como trabalhar comigo (regras para o Claude)
-
-O José está aprendendo e quer entender cada linha, não só ter código funcionando.
-
-1. **Um arquivo por vez.** Antes de escrever, explique o que o arquivo faz, por que ele existe e como se encaixa na pipeline. Espere o José confirmar antes de seguir para o próximo.
-2. **Explique o porquê** das escolhas (sintaxe, estrutura, SQL), com exemplos concretos. Não faça reescritas grandes de uma vez.
-3. **Não avance sozinho.** Nada de criar vários arquivos ou refatorar o projeto sem pedido.
-4. **Pergunte antes** de instalar dependências novas ou mudar a estrutura de pastas.
-5. **Inspecione antes de assumir.** Nunca presuma nomes de colunas, separadores ou encoding dos arquivos da Anatel/IBGE: rode um `DESCRIBE` ou `SELECT ... LIMIT 5` no DuckDB primeiro e mostre o resultado.
-6. **Nunca invente números** (resultados, métricas, municípios). Se um dado não existe ainda, diga.
-7. Quando algo der erro, ajude o José a raciocinar sobre a causa em vez de só entregar a correção.
-
 ## Stack
 
 - Python 3.11+ (pandas 3.x e pyarrow 26 exigem 3.11 ou mais novo), `venv` + `requirements.txt`
@@ -46,7 +29,7 @@ O José está aprendendo e quer entender cada linha, não só ter código funcio
 radar-conectividade/
 ├── data/
 │   ├── raw/          # ZIP e CSVs brutos (NUNCA vai para o Git)
-│   └── gold/         # municipios.parquet, malha_municipios.geojson e pesos_critic.json (vão para o Git; o app lê só daqui)
+│   └── gold/         # municipios.parquet, malha_municipios.geojson e pesos_critic.json
 ├── sql/
 │   ├── 01_clean.sql
 │   ├── 02_indicadores.sql
@@ -94,10 +77,6 @@ Se um link mudar, procure o arquivo atual na página de dados abertos da fonte e
 - O último mês publicado pela Anatel costuma estar **incompleto** (provedores pequenos enviam com atraso), e meses isolados têm picos e vales de envio. Os acessos são a **mediana de 3 meses** por provedor e município, em torno do mês de referência registrado em `docs/notas_dados.md` (janela jul–set/2026, centro agosto; mês não enviado = 0), não automaticamente o último mês disponível.
 - O município é uma média: sede urbana e área rural se misturam.
 
-## Indicadores do MVP (um por pilar)
-
-Cada pilar mede uma coisa só, para que o tamanho do município e a falta de penetração não pesem em dobro (decisão em `docs/notas_dados.md`, seção 1).
-
 | Pilar | Indicador | Cálculo |
 |---|---|---|
 | Demanda | Domicílios urbanos | Censo 2022 |
@@ -135,15 +114,11 @@ Os alertas marcam, não excluem; os cortes ficam na CTE `regras` do `sql/03_scor
 
 ## Escopo
 
-**MVP (até 13/12/2026):** pipeline completa, indicadores, score com dois modos, app (mapa coroplético, filtro por UF, seletor de modo, pesos ajustáveis, ranking, ficha do município), README, deploy no Streamlit Community Cloud.
+**MVP:** pipeline completa, indicadores, score com dois modos, app (mapa coroplético, filtro por UF, seletor de modo, pesos ajustáveis, ranking, ficha do município), README, deploy no Streamlit Community Cloud.
 
 **Fora do MVP:**
-- V2 (jan/2027): modelo de penetração esperada. Target: acessos por 100 habitantes. Features: renda, domicílios, % rural, densidade demográfica, região. **Nenhuma variável da Vivo nas features.** Espaço para crescer = previsto − real, explicado com SHAP. Clusters e fichas escritas por LLM. Avaliar a tabela 9936 do Censo 2022 (domicílios com conexão à Internet) como medida de demanda. O SIDRA não publica quartis nem Gini da renda per capita por município.
+- V2: modelo de penetração esperada. Target: acessos por 100 habitantes. Features: renda, domicílios, % rural, densidade demográfica, região. **Nenhuma variável da Vivo nas features.** Espaço para crescer = previsto − real, explicado com SHAP. Clusters e fichas escritas por LLM. Avaliar a tabela 9936 do Censo 2022 (domicílios com conexão à Internet) como medida de demanda. O SIDRA não publica quartis nem Gini da renda per capita por município.
 - V3: previsão de crescimento em 12 meses, cobertura 4G/5G, análise por setor censitário, perguntas em linguagem natural que viram SQL.
-
-## Ferramentas: subagentes e MCP
-
-Usar com moderação. O objetivo é apoiar o aprendizado, não substituí-lo.
 
 **Subagentes** (em `.claude/agents/`):
 
@@ -156,12 +131,7 @@ Usar com moderação. O objetivo é apoiar o aprendizado, não substituí-lo.
 claude mcp add duckdb --transport stdio -- uvx mcp-server-motherduck --db-path /caminho/absoluto/data/radar.duckdb
 ```
 
-Não usar neste projeto: equipes de agentes, agentes em segundo plano ou vários agentes escrevendo código ao mesmo tempo.
-
-No final, o README deve ter uma seção "Como usei IA no projeto" descrevendo os subagentes, o MCP e o processo de revisão de cada linha.
-
 ## Não fazer
-
 - Não commitar nada de `data/raw/` nem arquivos grandes.
 - Não coletar dados de sites de operadoras (scraping): termos de uso e manutenção.
 - Não usar dados pessoais: tudo é público e agregado por município (LGPD).
