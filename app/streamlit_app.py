@@ -288,7 +288,7 @@ def ir_para(modo: str) -> None:
 
 
 def localizar_clicado(chave: str, rotulos: list[str]) -> None:
-    """Callback do clique numa linha do ranking ou num município do mapa.
+    """Callback do clique numa célula do ranking ou num município do mapa.
 
     Faz o mesmo que escolher o município na busca: escreve o rótulo ("Nome/UF") na
     key "busca". Como em ir_para, isso só é permitido num callback. `chave` é a key
@@ -296,10 +296,10 @@ def localizar_clicado(chave: str, rotulos: list[str]) -> None:
     rótulos na ordem das linhas da tabela ou dos municípios do mapa.
     """
     selecao = st.session_state[chave].selection
-    if "rows" in selecao:       # tabela: posições das linhas clicadas
-        posicoes = selecao["rows"]
-    else:                       # mapa: só a camada 0 (a dos municípios; a 1 é o contorno)
+    if "points" in selecao:     # mapa: só a camada 0 (a dos municípios; a 1 é o contorno)
         posicoes = [p["point_index"] for p in selecao["points"] if p.get("curve_number") == 0]
+    else:                       # tabela: a linha da célula clicada, em (linha, coluna)
+        posicoes = [celula[0] for celula in selecao["cells"]]
     # Clicar de novo no que já estava marcado desmarca: a lista vem vazia e a busca fica como está.
     if posicoes:
         st.session_state["busca"] = rotulos[posicoes[0]]
@@ -619,10 +619,14 @@ with coluna_ranking.container(border=True):
         key=chave_tabela,
         # partial: o st.dataframe não tem args, então os argumentos vão "presos" ao callback.
         on_select=partial(localizar_clicado, chave_tabela, rotulos_tabela),
-        selection_mode="single-row",
-        # Se o município localizado está entre as linhas mostradas, a linha dele já vem marcada.
+        # Clique numa célula, e não numa linha: a seleção de linha do Streamlit põe uma
+        # coluna de caixas de marcar, que dá a impressão de que se pode escolher vários.
+        # Qualquer célula da linha serve (nome, posição, score...): vale a linha clicada.
+        selection_mode="single-cell",
+        # Se o município localizado está entre as linhas mostradas, o nome dele já vem marcado.
         selection_default=(
-            {"selection": {"rows": [rotulos_tabela.index(escolha)]}} if escolha in rotulos_tabela else None
+            {"selection": {"cells": [(rotulos_tabela.index(escolha), "nome_municipio")]}}
+            if escolha in rotulos_tabela else None
         ),
         # Larguras em pixels por coluna (~800 px no total). A tabela ocupa a largura da
         # coluna; o que sobra é dividido igualmente entre as colunas da tabela (regra do
