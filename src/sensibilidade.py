@@ -73,6 +73,7 @@ def carregar(con: duckdb.DuckDBPyConnection) -> None:
                -- valores brutos, para explicar o 1º colocado
                domicilios_urbanos, densidade, renda_pc_media, hhi, part_vivo,
                crescimento_12m, alerta_sub_declaracao, alerta_queda_12m, alerta_satelite_urbano,
+               alerta_mercado_com_fibra,
                -- Mesmo cálculo do 03_score.sql (dentro do modo, maior = melhor),
                -- mas com a mediana da renda.
                PERCENT_RANK() OVER (PARTITION BY modo ORDER BY renda_pc_mediana) AS p_renda_mediana
@@ -167,7 +168,8 @@ def explicar_primeiro(con: duckdb.DuckDBPyConnection, modo: str) -> None:
 
     alertas = [nome for nome, chave in (("sub-declaração", "alerta_sub_declaracao"),
                                         ("queda forte em 12 meses", "alerta_queda_12m"),
-                                        ("satélite urbano", "alerta_satelite_urbano")) if linha[chave]]
+                                        ("satélite urbano", "alerta_satelite_urbano"),
+                                        ("mercado já com fibra", "alerta_mercado_com_fibra")) if linha[chave]]
     cresc = linha["crescimento_12m"]
     print(f"    crescimento em 12 meses: {cresc:+.0%}" if cresc is not None else "    crescimento: sem dado")
     print(f"    alertas: {', '.join(alertas) if alertas else 'nenhum'}")

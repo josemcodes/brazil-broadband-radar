@@ -93,6 +93,7 @@ Alertas na ficha:
 - **Município urbano + % via satélite alta = possível demanda reprimida.**
 - **Densidade muito baixa = possível sub-declaração** (provedores que não declaram à Anatel; o município pode subir no Expandir pelo motivo errado).
 - **Queda forte em 12 meses = conferir antes de acreditar na oportunidade** (provedor que fechou ou que parou de declarar; a densidade cai e o município sobe no score).
+- **Mercado já com fibra = crescer aqui é tirar clientes de concorrentes** (só no Expandir: >= 80% dos acessos por fibra e contratos de Pessoa Física para >= 80% dos domicílios; o score pode ser alto pelos outros pilares).
 
 Os alertas marcam, não excluem; os cortes ficam na CTE `regras` do `sql/03_score.sql`.
 

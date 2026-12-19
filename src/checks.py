@@ -557,9 +557,20 @@ CHECAGENS_SCORE = [
         nome="score: alertas nunca NULL",
         porque="um NULL quebraria um filtro simples no app (df[df['alerta_...']])",
         sql="""
-            SELECT cod_ibge, nome_municipio, alerta_sub_declaracao, alerta_satelite_urbano, alerta_queda_12m
+            SELECT cod_ibge, nome_municipio, alerta_sub_declaracao, alerta_satelite_urbano, alerta_queda_12m,
+                   alerta_mercado_com_fibra
             FROM score
             WHERE alerta_sub_declaracao IS NULL OR alerta_satelite_urbano IS NULL OR alerta_queda_12m IS NULL
+               OR alerta_mercado_com_fibra IS NULL
+        """,
+    ),
+    Checagem(
+        nome="score: alerta de mercado com fibra só no Expandir",
+        porque="no Converter, disputar clientes com a rede que já existe é o objetivo do modo",
+        sql="""
+            SELECT cod_ibge, nome_municipio, modo
+            FROM score
+            WHERE alerta_mercado_com_fibra AND modo <> 'Expandir'
         """,
     ),
     Checagem(
@@ -747,12 +758,14 @@ RELATORIOS = [
         nome="Top 10 de cada modo, com os alertas",
         como_ler=(
             "sub = possível sub-declaração; queda = acessos caíram > 30% em 12 meses (conferir antes "
-            "de acreditar na oportunidade); sat = satélite em município urbano (possível demanda reprimida)"
+            "de acreditar na oportunidade); sat = satélite em município urbano (possível demanda reprimida); "
+            "fibra = mercado já com fibra (crescer é tirar clientes de quem já tem rede)"
         ),
         sql="""
             SELECT modo, posicao_no_modo AS pos, nome_municipio, uf, round(score, 1) AS score,
                    round(100 * crescimento_12m) AS cresc_pct,
-                   alerta_sub_declaracao AS sub, alerta_queda_12m AS queda, alerta_satelite_urbano AS sat
+                   alerta_sub_declaracao AS sub, alerta_queda_12m AS queda, alerta_satelite_urbano AS sat,
+                   alerta_mercado_com_fibra AS fibra
             FROM score
             WHERE modo <> 'Sem dados' AND posicao_no_modo <= 10
             ORDER BY modo DESC, posicao_no_modo

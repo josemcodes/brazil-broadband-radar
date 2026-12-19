@@ -20,7 +20,11 @@ regras AS (
         0.20 AS min_part_satelite_alerta,       -- alerta de satélite: >= 20% dos acessos (mediana: 2,8%)
         0.30 AS max_part_rural_urbano,          -- "urbano": < 30% dos domicílios rurais (mediana: 28,6%;
                                                 -- por isso pouco mais da metade conta como urbano: 2.904)
-        -0.30 AS max_crescimento_queda          -- alerta: acessos caíram mais de 30% em 12 meses
+        -0.30 AS max_crescimento_queda,         -- alerta: acessos caíram mais de 30% em 12 meses
+        0.80 AS min_part_fibra_mercado,         -- alerta de mercado com fibra: >= 80% dos acessos em fibra
+                                                -- (mediana do Expandir: 87,9%; fibra sozinha quase não separa)
+        0.80 AS min_pf_por_domicilio            -- ... e >= 8 contratos de Pessoa Física por 10 domicílios
+                                                -- (mediana do Expandir: 4,7); só no Expandir: 730 municípios
 ),
 
 -- Passo 1: em qual modo cada município entra. Município sem algum indicador do
@@ -108,8 +112,8 @@ SELECT
     CASE WHEN s.score IS NOT NULL
          THEN RANK() OVER (PARTITION BY b.modo ORDER BY s.score DESC)
     END AS posicao_no_modo,
-    -- Alertas da ficha (CLAUDE.md). Marcam, não excluem. coalesce(.., FALSE):
-    -- município sem o dado (ex.: sem % rural) não recebe alerta, e a coluna nunca
+    -- Alertas da ficha (CLAUDE.md): os 3 primeiros apontam dado a conferir, o último
+    -- é sobre o mercado. Marcam, não excluem. coalesce(.., FALSE): município sem o dado (ex.: sem % rural) não recebe alerta, e a coluna nunca
     -- fica NULL (um NULL quebraria um filtro simples no app).
     coalesce(b.densidade < r.max_densidade_sub_declaracao, FALSE)     AS alerta_sub_declaracao,
     coalesce(b.part_satelite >= r.min_part_satelite_alerta
@@ -118,7 +122,23 @@ SELECT
     -- dura a janela inteira passa. Pode ser real (provedor que fechou) ou de envio
     -- (provedor que parou de declarar); nos dois casos a densidade cai e o
     -- município sobe no score. Ex.: São Luís de Montes Belos/GO, 9.179 -> 2.506.
-    coalesce(b.crescimento_12m < r.max_crescimento_queda, FALSE)      AS alerta_queda_12m
+    coalesce(b.crescimento_12m < r.max_crescimento_queda, FALSE)      AS alerta_queda_12m,
+    -- Mercado já com fibra: os contratos de Pessoa Física equivalem a >= 80% dos
+    -- domicílios do Censo 2022 (o mesmo que domicilios_sem_bl <= 20% dos domicílios,
+    -- então alerta e ficha não se contradizem) e a rede dos concorrentes já é
+    -- moderna. Não é falha de dado: é aviso de que crescer ali é tirar clientes de
+    -- quem já tem fibra, e não conectar quem não tem. O score não vê isso (a fibra
+    -- dos concorrentes não é pilar, e a saturação é só 1 de 4).
+    -- Limite: contratos de 2026 sobre domicílios de 2022 (e contrato de PF não é
+    -- casa: veraneio, dois contratos na mesma casa) inflam a razão. Ajustando os
+    -- domicílios pelo crescimento da população até 2026, seriam 631 e não 730.
+    -- Só no Expandir: no Converter, disputar clientes com a rede que já existe é o
+    -- próprio objetivo do modo. Ex.: São Lourenço do Oeste/SC, 95% de fibra e 8,8
+    -- contratos de PF por 10 domicílios, score 67,6 ("bom").
+    coalesce(b.modo = 'Expandir'
+             AND b.part_fibra >= r.min_part_fibra_mercado
+             AND b.acessos_pf / NULLIF(b.domicilios_total, 0) >= r.min_pf_por_domicilio, FALSE)
+                                                                      AS alerta_mercado_com_fibra
 FROM base AS b
 CROSS JOIN regras AS r
 CROSS JOIN parametros AS p

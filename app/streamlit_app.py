@@ -268,6 +268,14 @@ EXPLICACAO_ALERTA = {
         "Pelo menos 20% dos acessos são por satélite num município majoritariamente urbano. Sugere "
         "que a rede fixa não chega bem: possível demanda reprimida (uma oportunidade).",
     ),
+    # Só no Expandir (03_score.sql). Não é falha de dado: é sobre o tipo de crescimento.
+    "alerta_mercado_com_fibra": (
+        "ℹ️",
+        "Mercado já com fibra",
+        "Há contratos de banda larga de pessoa física para pelo menos 8 em cada 10 domicílios (Censo "
+        "2022) e pelo menos 80% dos acessos já são por fibra. O score pode ser alto pelos outros pilares, mas crescer aqui é tirar clientes "
+        "de quem já tem rede moderna, não conectar quem ainda não tem.",
+    ),
 }
 
 
@@ -652,6 +660,7 @@ with coluna_ranking.container(border=True):
                 "Alertas (conferir antes de agir)", width=260,
                 help="⚠️ Queda forte em 12 meses e ⚠️ Possível sub-declaração: a densidade baixa pode ser "
                 "falha de envio dos provedores. 🛰️ Satélite em área urbana: possível demanda reprimida. "
+                "ℹ️ Mercado já com fibra: crescer aqui é tirar clientes de concorrentes. "
                 "Explicação completa logo abaixo da tabela.",
             ),
         },
@@ -752,19 +761,22 @@ if selecionado is not None:
         # a casa toda, e "7,9 por 100 habitantes" parece "7,9% das pessoas". O score
         # continua usando a densidade por habitante (população e acessos do mesmo ano;
         # os domicílios são do Censo 2022, então esta conta sai um pouco alta).
+        # Só contratos de Pessoa Física: empresa não é casa, e assim a linha bate com o
+        # card "Domicílios sem banda larga" (domicílios − acessos de PF). Com o total,
+        # São Lourenço do Oeste/SC dava "10 em cada 10 casas" e 1.059 casas sem banda larga.
         # Texto curto na linha de baixo do card (cabe num notebook); a conta vai no "?".
         ajuda_densidade = (
             "**Número de contratos de banda larga fixa para cada 100 habitantes** "
             "(acessos ÷ população × 100). Não é a parte das pessoas com internet: um "
             "contrato costuma atender a casa toda."
         )
-        por_100_dom = selecionado["acessos"] / selecionado["domicilios_total"] * 100
+        por_100_dom = selecionado["acessos_pf"] / selecionado["domicilios_total"] * 100
         if pd.isna(por_100_dom):
             leitura_dom = None
         else:
             ajuda_densidade += (
-                "\n\nA linha de baixo faz a mesma conta por casa: "
-                f"{br(f'{selecionado['acessos']:,.0f}')} contratos ÷ "
+                "\n\nA linha de baixo olha as casas: "
+                f"{br(f'{selecionado['acessos_pf']:,.0f}')} contratos de pessoa física ÷ "
                 f"{br(f'{selecionado['domicilios_total']:,.0f}')} domicílios (Censo 2022) × 100 = "
                 f"{br(f'{por_100_dom:.1f}')} contratos para cada 100 domicílios."
             )
@@ -778,6 +790,12 @@ if selecionado is not None:
                 # floor(x + 0,5): arredonda 0,5 para cima (o :.0f do Python levaria 0,5 a 0).
                 leitura_dom = f"≈ {math.floor(por_100_dom / 10 + 0.5)} em cada 10 casas"
             ajuda_densidade += f" Ou seja, {leitura_dom.removeprefix('≈ ')}."
+            contratos_empresa = selecionado["acessos"] - selecionado["acessos_pf"]
+            if contratos_empresa > 0:
+                ajuda_densidade += (
+                    f" Os {br(f'{contratos_empresa:,.0f}')} contratos de empresas ficam de fora "
+                    "dessa conta: empresa não é casa."
+                )
         # (rótulo, valor, texto do ícone "?" (None = sem ícone), linha de baixo (None = sem))
         numeros = [
             ("População (2026)", br(f"{selecionado['populacao_2026']:,.0f}"), None, None),
@@ -842,7 +860,9 @@ if selecionado is not None:
         alertas = [EXPLICACAO_ALERTA[a] for a in EXPLICACAO_ALERTA if selecionado[a]]
         if alertas:
             for icone, titulo, texto in alertas:
-                st.warning(f"**{titulo}.** {texto}", icon=icone)
+                # ℹ️ é aviso de estratégia, não de dado suspeito: caixa azul, e não amarela.
+                caixa = st.info if icone == "ℹ️" else st.warning
+                caixa(f"**{titulo}.** {texto}", icon=icone)
         else:
             st.success("Nenhum alerta para este município.")
 
