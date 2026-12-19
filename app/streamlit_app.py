@@ -32,15 +32,16 @@ GOLD_PESOS = ROOT / "data" / "gold" / "pesos_critic.json"         # gerado por p
 ALTURA_MAPA_PX = 520
 LARGURA_MAPA_PX = 600
 
-# Escala de cor do mapa: 4 faixas fixas de score, do lavanda claro (pouco potencial) ao
-# roxo profundo (muito potencial). Quanto mais escuro o roxo, maior a oportunidade.
-# Cores escolhidas pelo José. Faixas, e não um degradê contínuo: cada cor tem um
-# significado que se lê na legenda.
+# Escala de cor do mapa: 4 faixas fixas de score, do lavanda claro (fraco) ao roxo
+# profundo (ótimo). Quanto mais escuro o roxo, maior a oportunidade. Cores, nomes e
+# limites escolhidos pelo José. Faixas, e não um degradê contínuo: cada cor tem um
+# significado que se lê na legenda. As faixas não têm o mesmo tamanho: "Ótimo" (80 a
+# 100) é seletivo de propósito (29 municípios no Expandir e 2 no Converter).
 FAIXAS_MAPA = [  # (início, fim, cor, nome da faixa)
-    (0, 25, "#E8DDF3", "Muito baixo"),
-    (25, 50, "#A77ACB", "Baixo"),
-    (50, 75, "#7136A8", "Bom"),
-    (75, 100, "#3D146B", "Muito alto"),
+    (0, 35, "#E8DDF3", "Fraco"),
+    (35, 60, "#A77ACB", "Regular"),
+    (60, 80, "#7136A8", "Bom"),
+    (80, 100, "#3D146B", "Ótimo"),
 ]
 # No Plotly, uma escala em degraus repete cada cor no início e no fim da sua faixa
 # (posições de 0 a 1 = score ÷ 100), sem transição entre uma faixa e a seguinte.
@@ -634,7 +635,7 @@ with coluna_mapa.container(border=True):
     # score), e não um heatmap, que costuma indicar manchas de densidade de pontos.
     st.subheader(":material/map: Score Map", help=(
         "Cada município é pintado pela faixa de score do modo escolhido: quanto mais escuro o "
-        "roxo, maior a oportunidade (0–25 muito baixo, 25–50 baixo, 50–75 bom, 75–100 muito alto). Só aparecem os municípios do modo (e da UF, se filtrada). Passe o mouse "
+        "roxo, maior a oportunidade (0–35 fraco, 35–60 regular, 60–80 bom, 80–100 ótimo). Só aparecem os municípios do modo (e da UF, se filtrada). Passe o mouse "
         "para ver o nome, a posição e o score."
     ))
     if GOLD_MALHA.exists():

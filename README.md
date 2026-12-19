@@ -36,7 +36,7 @@ Tudo é feito com **dados públicos e agregados por município**: nenhum dado pe
 ## O que o app faz
 
 - **Ranking** dos municípios do modo escolhido, com o score de 0 a 100 e os alertas de qualidade de cada um.
-- **Score Map** (mapa coroplético), ao lado do ranking, colorido pelo score em 4 faixas, do lavanda claro (0–25, potencial muito baixo) ao roxo profundo (75–100, muito alto), com filtro por UF.
+- **Score Map** (mapa coroplético), ao lado do ranking, colorido pelo score em 4 faixas, fraco (0–35), regular (35–60), bom (60–80) e ótimo (80–100), do lavanda claro ao roxo profundo, com filtro por UF.
 - **Pesos ajustáveis:** três conjuntos de pesos: **iguais** (o padrão), **definidos pelos dados** (método CRITIC) ou **personalizados**, com cada pilar de 0 a 5 (com duas casas decimais). Ao mudar, ranking e mapa se refazem na hora.
 - **Busca** em qualquer um dos 5.571 municípios. Se o município estiver no outro modo ou fora da UF filtrada, o app explica e leva até ele.
 - **Ficha do município:** os indicadores e **de onde vem cada ponto do score**, pilar por pilar, com a mediana do modo para comparar.
