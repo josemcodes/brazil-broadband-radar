@@ -18,8 +18,8 @@ toolbarMode = "viewer"
 #
 # Visual: fundo quase preto, cartões um tom acima, bordas finas e um único acento
 # violeta (controles, barras de score e mapa). O mapa usa fundo escuro com uma
-# escala do roxo escuro (score baixo) ao lavanda claro (score alto): os melhores
-# municípios são os mais claros, os que mais aparecem num fundo escuro.
+# escala de um cinza-violeta apagado (score baixo) a um violeta vivo (score alto): os
+# melhores municípios são os de violeta mais forte.
 base = "dark"
 primaryColor = "#8B5CF6"              # violeta: sliders, rádios, botões e barras de score
 backgroundColor = "#0B0B10"           # fundo da página

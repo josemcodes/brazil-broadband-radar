@@ -32,11 +32,27 @@ GOLD_PESOS = ROOT / "data" / "gold" / "pesos_critic.json"         # gerado por p
 ALTURA_MAPA_PX = 520
 LARGURA_MAPA_PX = 600
 
-# Escala de cor do mapa, do score 0 ao 100: do roxo escuro ao lavanda quase branco, no
-# violeta do tema (.streamlit/config.toml). O fundo do mapa é escuro, então os melhores
-# municípios são os mais claros, os que mais se destacam. Os tons são a família "violet"
-# do Tailwind CSS (900 a 100), que já vêm em degraus de claridade uniformes.
-ESCALA_MAPA = ["#2E1065", "#4C1D95", "#6D28D9", "#8B5CF6", "#A78BFA", "#C4B5FD", "#EDE9FE"]
+# Escala de cor do mapa, do score 0 ao 100: de um cinza-violeta apagado, perto do fundo
+# escuro do mapa, a um violeta vivo, no tom do tema (.streamlit/config.toml). Quanto mais
+# forte o violeta, melhor o score. Os 7 tons têm o mesmo matiz (265°, em HSL), com a
+# saturação subindo de 5% a 95% e a claridade de 17% a 66%. A escala não vai até o roxo
+# escuro nem até o branco: roxo escuro sumiria no fundo, e branco pareceria um tom fraco.
+#
+# Cada tom vem com a posição (score ÷ 100) onde começa. O score é uma média de percentis,
+# e médias se concentram no meio: metade dos municípios fica entre 40 e 60 (nos dois modos,
+# do 1º ao 3º quartil). Numa escala linear, essa faixa pegaria pouco mais de um tom e o mapa
+# ficaria quase todo igual; por isso há mais degraus entre 30 e 70. A legenda continua de 0
+# a 100, com os valores reais: muda só onde cada cor começa.
+ESCALA_MAPA = [
+    [0.00, "#2B292E"],
+    [0.30, "#3E334D"],
+    [0.42, "#503773"],
+    [0.50, "#61359F"],
+    [0.58, "#712CD1"],
+    [0.70, "#853DE9"],
+    [0.85, "#9B56FB"],
+    [1.00, "#9B56FB"],
+]
 
 # Pilar -> (coluna de percentil no arquivo gold, rótulo no app).
 PILARES = {
@@ -624,7 +640,7 @@ with coluna_mapa.container(border=True):
     # "Mapa de oportunidades": é um mapa coroplético (cada município pintado pelo seu
     # score), e não um heatmap, que costuma indicar manchas de densidade de pontos.
     st.subheader(":material/map: Mapa de oportunidades", help=(
-        "Cada município é pintado pelo score do modo escolhido: quanto mais claro, maior a "
+        "Cada município é pintado pelo score do modo escolhido: quanto mais forte o violeta, maior a "
         "oportunidade. Só aparecem os municípios do modo (e da UF, se filtrada). Passe o mouse "
         "para ver o nome, a posição e o score."
     ))
