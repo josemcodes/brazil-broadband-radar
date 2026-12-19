@@ -32,6 +32,12 @@ GOLD_PESOS = ROOT / "data" / "gold" / "pesos_critic.json"         # gerado por p
 ALTURA_MAPA_PX = 520
 LARGURA_MAPA_PX = 600
 
+# Escala de cor do mapa, do score 0 ao 100: do roxo escuro ao lavanda quase branco, no
+# violeta do tema (.streamlit/config.toml). O fundo do mapa é escuro, então os melhores
+# municípios são os mais claros, os que mais se destacam. Os tons são a família "violet"
+# do Tailwind CSS (900 a 100), que já vêm em degraus de claridade uniformes.
+ESCALA_MAPA = ["#2E1065", "#4C1D95", "#6D28D9", "#8B5CF6", "#A78BFA", "#C4B5FD", "#EDE9FE"]
+
 # Pilar -> (coluna de percentil no arquivo gold, rótulo no app).
 PILARES = {
     "demanda": ("p_demanda", "Demanda: domicílios urbanos"),
@@ -495,7 +501,13 @@ st.markdown(
     "nos municípios brasileiros. Operadora de referência: Vivo. "
     f"Dados da Anatel (mediana de 3 meses em torno de {mes_ref:%m/%Y}), do IBGE e do Ipea."
 )
-st.markdown(f"**Modo {modo}.** {DESCRICAO_MODO[modo]}")
+# Selos com o contexto da tela (modo, UF e data dos dados), lado a lado. A frase do modo
+# continua logo abaixo: no celular a barra lateral fica fechada, e ela é a explicação.
+with st.container(horizontal=True, gap="xsmall"):
+    st.badge(f"Modo {modo}", icon=":material/radar:", color="violet")
+    st.badge("Brasil (todas as UFs)" if uf == TODAS_UFS else f"UF: {uf}", icon=":material/location_on:", color="gray")
+    st.badge(f"Anatel {mes_ref:%m/%Y}", icon=":material/calendar_month:", color="gray")
+st.markdown(DESCRICAO_MODO[modo])
 
 peso_total = sum(pesos.values())
 st.caption(
@@ -535,9 +547,10 @@ if escolha is not None:
     else:
         selecionado = ranking[ranking["cod_ibge"] == municipio["cod_ibge"]].iloc[0]
         c1, c2, c3 = st.columns(3)
-        c1.metric("Posição no modo", f"{selecionado['posicao_app']}º de {(municipios['modo'] == modo).sum()}")
-        c2.metric("Score", f"{selecionado['score_app']:.1f}".replace(".", ","))
-        c3.metric("Alertas", texto_alertas(selecionado) or "Nenhum")
+        # border=True: cada número num cartão com borda, como os indicadores da ficha.
+        c1.metric("Posição no modo", f"{selecionado['posicao_app']}º de {(municipios['modo'] == modo).sum()}", border=True)
+        c2.metric("Score", f"{selecionado['score_app']:.1f}".replace(".", ","), border=True)
+        c3.metric("Alertas", texto_alertas(selecionado) or "Nenhum", border=True)
 
 # --- Ranking e mapa, lado a lado ------------------------------------------------------
 # Em telas largas, o ranking fica à esquerda e o mapa à direita, ocupando a largura que
@@ -554,8 +567,11 @@ if ranking.empty:
     st.stop()
 coluna_ranking, coluna_mapa = st.columns([1.15, 1], gap="medium")
 
-with coluna_ranking:
-    st.subheader(f"Ranking: {modo}" + ("" if uf == TODAS_UFS else f" em {uf}"))
+# Cada coluna recebe um cartão com borda (container(border=True)), e o conteúdo é
+# desenhado dentro dele. Os dois cartões têm a mesma estrutura, então o alinhamento
+# entre a tabela e o mapa continua.
+with coluna_ranking.container(border=True):
+    st.subheader(f":material/leaderboard: Ranking: {modo}" + ("" if uf == TODAS_UFS else f" em {uf}"))
     # Linhas do intervalo escolhido. iloc conta a partir de 0: do 1º ao 30º = linhas 0 a 29.
     # O intervalo é da lista mostrada: no Brasil, coincide com a posição no modo; com
     # filtro de UF, é a ordem dentro da UF (a coluna Posição continua nacional).
@@ -580,9 +596,9 @@ with coluna_ranking:
             "uf": st.column_config.TextColumn("UF", width=50),
             "score_app": st.column_config.ProgressColumn(
                 "Score", min_value=0, max_value=100, format="%.1f", width=220,
-                # "auto": barra verde acima da metade da escala (50) e vermelha abaixo. A barra do
-                # Streamlit aceita só uma cor ou este modo de duas; faixas exigiriam trocar a barra.
-                color="auto",
+                # "primary": todas as barras na cor de destaque do tema (violeta, no
+                # .streamlit/config.toml). O comprimento da barra já mostra o score.
+                color="primary",
                 help="De 0 a 100: média ponderada da posição do município em cada pilar, entre os "
                 "municípios do mesmo modo. Localize um município para ver de onde vem cada ponto.",
             ),
@@ -601,14 +617,14 @@ with coluna_ranking:
             st.markdown(f"{icone} **{titulo}.** {texto}")
         st.caption("Os alertas marcam, não excluem: o município continua no ranking.")
 
-with coluna_mapa:
+with coluna_mapa.container(border=True):
     # Mostra só os municípios do modo (e da UF, se filtrada); os outros ficam sem cor.
     # choropleth_map desenha com WebGL sobre um mapa de fundo (MapLibre), o que aguenta
     # milhares de contornos melhor que o mapa em SVG (px.choropleth).
     # "Mapa de oportunidades": é um mapa coroplético (cada município pintado pelo seu
     # score), e não um heatmap, que costuma indicar manchas de densidade de pontos.
-    st.subheader("Mapa de oportunidades", help=(
-        "Cada município é pintado pelo score do modo escolhido: quanto mais escuro, maior a "
+    st.subheader(":material/map: Mapa de oportunidades", help=(
+        "Cada município é pintado pelo score do modo escolhido: quanto mais claro, maior a "
         "oportunidade. Só aparecem os municípios do modo (e da UF, se filtrada). Passe o mouse "
         "para ver o nome, a posição e o score."
     ))
@@ -626,11 +642,11 @@ with coluna_mapa:
             featureidkey="properties.cod_ibge",   # onde fica o código em cada feature do GeoJSON
             color="score_app",
             range_color=(0, 100),                 # escala fixa: a cor de um score não muda com o filtro
-            color_continuous_scale="YlGnBu",
+            color_continuous_scale=ESCALA_MAPA,
             hover_name="nome_municipio",
             hover_data={"uf": True, "posicao_app": True, "score_app": ":.1f", "cod_ibge": False},
             labels={"score_app": "Score", "posicao_app": "Posição no modo", "uf": "UF"},
-            map_style="carto-positron",
+            map_style="carto-darkmatter",         # mapa de fundo escuro, no tom do app
             center=centro,
             zoom=zoom,
             opacity=0.85,
@@ -638,14 +654,20 @@ with coluna_mapa:
         mapa.update_traces(marker_line_width=0)   # sem borda: com 5 mil municípios, a borda vira um borrão
         if selecionado is not None:
             # Segunda camada só com o município localizado: sem preenchimento (cor
-            # transparente) e com borda vermelha grossa, desenhada por cima do mapa.
+            # transparente) e com borda branca grossa, desenhada por cima do mapa. Branco
+            # porque é a cor que mais contrasta com o fundo escuro e com os tons de violeta.
             mapa.add_trace(go.Choroplethmap(
                 geojson=geo_sel, locations=[selecionado["cod_ibge"]], z=[1],
                 featureidkey="properties.cod_ibge",
                 colorscale=[[0, "rgba(0,0,0,0)"], [1, "rgba(0,0,0,0)"]], showscale=False,
-                marker_line_width=3, marker_line_color="red", hoverinfo="skip",
+                marker_line_width=3, marker_line_color="white", hoverinfo="skip",
             ))
-        mapa.update_layout(margin=dict(l=0, r=0, t=0, b=0), height=ALTURA_BLOCO)
+        mapa.update_layout(
+            margin=dict(l=0, r=0, t=0, b=0), height=ALTURA_BLOCO,
+            paper_bgcolor="rgba(0,0,0,0)",   # fundo transparente: o quadro fica com a cor do cartão
+            # Barra de cores (legenda do score) com texto claro, para ler no fundo escuro.
+            coloraxis_colorbar=dict(title=dict(font=dict(color="#E6E6EE")), tickfont=dict(color="#9A9AAE")),
+        )
         st.plotly_chart(mapa, width="stretch")
     else:
         st.info("Mapa indisponível: rode python -m src.malha para gerar data/gold/malha_municipios.geojson.")
@@ -654,79 +676,81 @@ with coluna_mapa:
 # Aparece quando um município do modo atual é localizado na busca. Mostra os
 # indicadores e de onde vem cada ponto do score ("nada de caixa-preta").
 if selecionado is not None:
-    st.subheader(f"Ficha: {selecionado['nome_municipio']}/{selecionado['uf']}")
+    # Toda a ficha num cartão com borda, como o ranking e o mapa.
+    with st.container(border=True):
+        st.subheader(f"Ficha: {selecionado['nome_municipio']}/{selecionado['uf']}")
 
-    # Indicadores, em duas linhas de 4 números.
-    cresc = selecionado["crescimento_12m"]
-    # (rótulo, valor, texto do ícone "?"; None = sem ícone)
-    numeros = [
-        ("População (2026)", br(f"{selecionado['populacao_2026']:,.0f}"), None),
-        ("Acessos de banda larga", br(f"{selecionado['acessos']:,.0f}"), None),
-        ("Densidade (acessos/100 hab.)", br(f"{selecionado['densidade']:.1f}"), None),
-        ("Domicílios sem banda larga", br(f"{selecionado['domicilios_sem_bl']:,.0f}"), None),
-        ("Fibra", br(f"{selecionado['part_fibra']:.1%}"),
-         "Parte dos acessos de banda larga do município que chega por fibra óptica, somando todas as "
-         "prestadoras (não só a Vivo). O resto chega por cabo coaxial, rádio, satélite ou cabo metálico."),
-        ("Via satélite", br(f"{selecionado['part_satelite']:.1%}"), None),
-        ("Participação da Vivo", br(f"{selecionado['part_vivo']:.1%}"), None),
-        ("Crescimento em 12 meses", "sem dado" if pd.isna(cresc) else br(f"{cresc:+.1%}"), None),
-    ]
-    for inicio in (0, 4):
-        for coluna, (rotulo, valor, ajuda) in zip(st.columns(4), numeros[inicio:inicio + 4]):
-            coluna.metric(rotulo, valor, help=ajuda)
+        # Indicadores, em duas linhas de 4 números.
+        cresc = selecionado["crescimento_12m"]
+        # (rótulo, valor, texto do ícone "?"; None = sem ícone)
+        numeros = [
+            ("População (2026)", br(f"{selecionado['populacao_2026']:,.0f}"), None),
+            ("Acessos de banda larga", br(f"{selecionado['acessos']:,.0f}"), None),
+            ("Densidade (acessos/100 hab.)", br(f"{selecionado['densidade']:.1f}"), None),
+            ("Domicílios sem banda larga", br(f"{selecionado['domicilios_sem_bl']:,.0f}"), None),
+            ("Fibra", br(f"{selecionado['part_fibra']:.1%}"),
+             "Parte dos acessos de banda larga do município que chega por fibra óptica, somando todas as "
+             "prestadoras (não só a Vivo). O resto chega por cabo coaxial, rádio, satélite ou cabo metálico."),
+            ("Via satélite", br(f"{selecionado['part_satelite']:.1%}"), None),
+            ("Participação da Vivo", br(f"{selecionado['part_vivo']:.1%}"), None),
+            ("Crescimento em 12 meses", "sem dado" if pd.isna(cresc) else br(f"{cresc:+.1%}"), None),
+        ]
+        for inicio in (0, 4):
+            for coluna, (rotulo, valor, ajuda) in zip(st.columns(4), numeros[inicio:inicio + 4]):
+                coluna.metric(rotulo, valor, help=ajuda, border=True)
 
-    # Decomposição do score: cada pilar soma (peso ÷ soma dos pesos) × percentil × 100.
-    # Com pesos iguais no Expandir, cada pilar vale até 25 pontos; no Converter, até 20.
-    st.markdown("**De onde vem o score**")
-    do_modo = municipios[municipios["modo"] == modo]
-    linhas = []
-    for p, peso in pesos.items():
-        indicador, coluna, sentido, fmt = INDICADOR_DO_PILAR[p]
-        percentil = selecionado[PILARES[p][0]]
-        maximo = 100 * peso / peso_total
-        linhas.append({
-            "Pilar": PILARES[p][1].split(":")[0],
-            "Indicador": indicador,
-            "Valor": br(fmt.format(selecionado[coluna])),
-            "Mediana do modo": br(fmt.format(do_modo[coluna].median())),
-            "Sentido": sentido,
-            "Percentil": percentil,
-            "Pontos": f"{br(f'{percentil * maximo:.1f}')} de {br(f'{maximo:.1f}')}",
-        })
-    st.dataframe(
-        pd.DataFrame(linhas),
-        hide_index=True,
-        width="stretch",
-        column_config={
-            "Percentil": st.column_config.ProgressColumn(
-                "Percentil (1 = melhor do modo)", min_value=0, max_value=1, format="%.2f",
-                color="auto",  # verde acima de 0,5 (melhor que metade do modo), vermelho abaixo
-            ),
-        },
-    )
-    score_txt = br(f"{selecionado['score_app']:.1f}")  # fora do f-string abaixo: compatível com Python 3.11
-    st.caption(
-        f"Score = soma dos pontos = {score_txt}. "
-        "Percentil: posição entre os municípios do mesmo modo, de 0 a 1, já no sentido em que 1 é a "
-        "melhor oportunidade; por isso pilares com unidades diferentes podem ser somados."
-    )
+        # Decomposição do score: cada pilar soma (peso ÷ soma dos pesos) × percentil × 100.
+        # Com pesos iguais no Expandir, cada pilar vale até 25 pontos; no Converter, até 20.
+        st.markdown("**De onde vem o score**")
+        do_modo = municipios[municipios["modo"] == modo]
+        linhas = []
+        for p, peso in pesos.items():
+            indicador, coluna, sentido, fmt = INDICADOR_DO_PILAR[p]
+            percentil = selecionado[PILARES[p][0]]
+            maximo = 100 * peso / peso_total
+            linhas.append({
+                "Pilar": PILARES[p][1].split(":")[0],
+                "Indicador": indicador,
+                "Valor": br(fmt.format(selecionado[coluna])),
+                "Mediana do modo": br(fmt.format(do_modo[coluna].median())),
+                "Sentido": sentido,
+                "Percentil": percentil,
+                "Pontos": f"{br(f'{percentil * maximo:.1f}')} de {br(f'{maximo:.1f}')}",
+            })
+        st.dataframe(
+            pd.DataFrame(linhas),
+            hide_index=True,
+            width="stretch",
+            column_config={
+                "Percentil": st.column_config.ProgressColumn(
+                    "Percentil (1 = melhor do modo)", min_value=0, max_value=1, format="%.2f",
+                    color="primary",  # violeta do tema, como as barras de score do ranking
+                ),
+            },
+        )
+        score_txt = br(f"{selecionado['score_app']:.1f}")  # fora do f-string abaixo: compatível com Python 3.11
+        st.caption(
+            f"Score = soma dos pontos = {score_txt}. "
+            "Percentil: posição entre os municípios do mesmo modo, de 0 a 1, já no sentido em que 1 é a "
+            "melhor oportunidade; por isso pilares com unidades diferentes podem ser somados."
+        )
 
-    # Alertas, cada um com o que ele quer dizer.
-    alertas = [EXPLICACAO_ALERTA[a] for a in EXPLICACAO_ALERTA if selecionado[a]]
-    if alertas:
-        for icone, titulo, texto in alertas:
-            st.warning(f"**{titulo}.** {texto}", icon=icone)
-    else:
-        st.success("Nenhum alerta para este município.")
+        # Alertas, cada um com o que ele quer dizer.
+        alertas = [EXPLICACAO_ALERTA[a] for a in EXPLICACAO_ALERTA if selecionado[a]]
+        if alertas:
+            for icone, titulo, texto in alertas:
+                st.warning(f"**{titulo}.** {texto}", icon=icone)
+        else:
+            st.success("Nenhum alerta para este município.")
 
-    # Resumo em linguagem simples, montado por regras a partir dos percentis (sem IA).
-    st.markdown("**O que o score quer dizer**")
-    st.markdown(resumo_municipio(selecionado, modo, pesos, do_modo))
-    st.caption(
-        "Resumo automático: pilar com percentil de 0,7 ou mais conta como ponto a favor; de 0,3 ou "
-        "menos, como ponto contra. Os dados mostram contratos de banda larga (acessos), não onde a "
-        "rede chega (cobertura)."
-    )
+        # Resumo em linguagem simples, montado por regras a partir dos percentis (sem IA).
+        st.markdown("**O que o score quer dizer**")
+        st.markdown(resumo_municipio(selecionado, modo, pesos, do_modo))
+        st.caption(
+            "Resumo automático: pilar com percentil de 0,7 ou mais conta como ponto a favor; de 0,3 ou "
+            "menos, como ponto contra. Os dados mostram contratos de banda larga (acessos), não onde a "
+            "rede chega (cobertura)."
+        )
 
 # --- Rodapé ---------------------------------------------------------------------------
 # O mesmo aviso do fim do README: é um estudo de caso com dados públicos.

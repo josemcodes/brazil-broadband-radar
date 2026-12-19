@@ -14,7 +14,27 @@ toolbarMode = "viewer"
 # O app abre no modo escuro para todo visitante, qualquer que seja o tema do
 # sistema operacional dele. Efeito colateral: com um tema definido aqui, o
 # Streamlit tira do menu os botões System / Light / Dark (testado na 1.67), então
-# o tema fica fixo. O mapa mantém o fundo claro: a escala
-# vai do amarelo (score baixo) ao azul-marinho (score alto), e num fundo escuro
-# os melhores municípios sumiriam.
+# o tema fica fixo.
+#
+# Visual: fundo quase preto, cartões um tom acima, bordas finas e um único acento
+# violeta (controles, barras de score e mapa). O mapa usa fundo escuro com uma
+# escala do roxo escuro (score baixo) ao lavanda claro (score alto): os melhores
+# municípios são os mais claros, os que mais aparecem num fundo escuro.
 base = "dark"
+primaryColor = "#8B5CF6"              # violeta: sliders, rádios, botões e barras de score
+backgroundColor = "#0B0B10"           # fundo da página
+secondaryBackgroundColor = "#16161F"  # caixas de seleção, campos e fundo dos controles
+textColor = "#E6E6EE"
+borderColor = "#262630"               # borda dos cartões (st.container(border=True)) e dos controles
+showWidgetBorder = true
+dataframeBorderColor = "#262630"
+dataframeHeaderBackgroundColor = "#121219"
+baseRadius = "0.75rem"                # cantos arredondados
+# Fonte Inter, carregada do Google Fonts; se não carregar, cai na fonte sem serifa do sistema.
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap, sans-serif"
+headingFontWeights = [600, 600, 500, 500, 500, 500]  # títulos um pouco mais leves que o padrão (700)
+
+[theme.sidebar]
+backgroundColor = "#101017"           # barra lateral um tom abaixo dos cartões
+secondaryBackgroundColor = "#1A1A24"
+showSidebarBorder = true              # linha fina separando a barra lateral do conteúdo

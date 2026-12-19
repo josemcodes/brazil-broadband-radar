@@ -45,7 +45,7 @@ radar-conectividade/
 │   ├── streamlit_app.py
 │   └── requirements.txt  # só as dependências do app (o Streamlit Cloud instala este)
 ├── .streamlit/
-│   └── config.toml   # app no ar: tema escuro fixo; esconde detalhes de erro e opções de desenvolvedor
+│   └── config.toml   # app no ar: tema escuro fixo com acento violeta; esconde detalhes de erro e opções de desenvolvedor
 ├── README.md         # em português, com resumo em inglês
 ├── requirements.txt
 ├── .gitignore

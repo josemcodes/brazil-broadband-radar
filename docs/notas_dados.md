@@ -376,7 +376,7 @@ Lê só `data/gold/` (Parquet e GeoJSON), com `@st.cache_data`: o Streamlit roda
 | **Mapa** | Abaixo do ranking (pedido do José). Só os municípios do modo e da UF, escala de cor fixa (0 a 100), `choropleth_map` (WebGL). O município localizado ganha borda vermelha e zoom. Tamanho enviado ao navegador: 6,8 MB no Expandir do Brasil inteiro, 0,8 MB no Converter, 0,1 MB numa UF; o José achou a velocidade boa. |
 | **Ficha** | Oito indicadores, a decomposição do score pilar por pilar (valor, mediana do modo, percentil e pontos, que acompanham os pesos escolhidos e somam o score) e os alertas com uma explicação cada. |
 
-**Modo escuro:** é o tema **fixo** do app (`[theme] base = "dark"` em `.streamlit/config.toml`), para todo visitante ver o app como nos prints do README. Testado na 1.67 com o sistema em modo claro: o app abre escuro, mas o Streamlit tira do menu ⋮ os botões System / Light / Dark sempre que um tema é definido no arquivo. Não existe a opção "padrão escuro com troca livre" (as seções `[theme.light]` e `[theme.dark]` só mudam as cores de cada tema). O José preferiu o escuro fixo a seguir o sistema. O fundo do mapa (`carto-positron`) continua claro de propósito: a escala YlGnBu termina em azul-marinho, e num fundo escuro (`carto-darkmatter`) os municípios de score mais alto sumiriam.
+**Modo escuro:** é o tema **fixo** do app (`[theme] base = "dark"` em `.streamlit/config.toml`), para todo visitante ver o app como nos prints do README. Testado na 1.67 com o sistema em modo claro: o app abre escuro, mas o Streamlit tira do menu ⋮ os botões System / Light / Dark sempre que um tema é definido no arquivo. Não existe a opção "padrão escuro com troca livre" (as seções `[theme.light]` e `[theme.dark]` só mudam as cores de cada tema). O José preferiu o escuro fixo a seguir o sistema. *(Até 19/12/2026, o fundo do mapa ficou claro de propósito: a escala YlGnBu terminava em azul-marinho, que sumiria num fundo escuro. Com a escala violeta, que termina no lavanda claro, o mapa passou para o fundo escuro; ver "Visual no estilo de painel", abaixo.)*
 
 ### O score é compensatório
 
@@ -391,10 +391,26 @@ Alternativa não adotada: média geométrica, que penaliza o desequilíbrio. Pod
 - **Explicações:** ícone "?" no modo, nos pesos, nas colunas do ranking, no título do mapa e na "Fibra" da ficha; alertas com o mesmo nome e ícone em todo lugar (⚠️ / 🛰️) e uma legenda "O que significam os alertas?".
 - **Layout:** ranking e mapa lado a lado, com a mesma altura; colunas Posição e UF estreitas; zoom do mapa recalculado para o quadro (largura em px e altura na projeção de Mercator); título "Mapa de oportunidades" (é um mapa coroplético, não um heatmap).
 - **Intervalo do ranking:** barra com duas pontas (padrão 1º a 30º) e caixas De / Até; cada combinação de modo e UF guarda o seu intervalo.
-- **Barras:** score e percentis com `color="auto"` (verde acima da metade da escala, vermelho abaixo).
+- **Barras:** score e percentis com `color="auto"` (verde acima da metade da escala, vermelho abaixo). *Trocado pelo violeta do tema em 19/12/2026 (abaixo).*
 - **Ficha:** resumo "O que o score quer dizer", montado por regras (pilar com percentil ≥ 0,7 a favor, ≤ 0,3 contra; leitura do tipo de oportunidade pela saturação). Testado nos 5.570 municípios: corrigidos o "entre os 100% melhores" do último colocado (na metade de baixo, conta-se a partir do fim) e a leitura de oportunidade no fim do ranking (só na metade de cima).
 - **Correção de erro:** AC e mais uma UF não têm município no Converter; a tabela ficava vazia e o mapa quebrava. Agora o app avisa e para.
 - **Estudo de caso:** cabeçalho e rodapé apresentam o projeto como estudo de caso com dados públicos, com a Vivo como operadora de referência e sem vínculo com ela (mesmo tom do README).
+
+### Visual no estilo de painel (19/12/2026)
+
+O José pediu um visual mais próximo de um painel moderno, a partir de uma imagem de referência (fundo quase preto, um único acento violeta, cartões com borda fina). Regra: **não quebrar o app**. Por isso, só recursos nativos do Streamlit 1.67, sem CSS injetado nas classes internas (que mudam entre versões).
+
+| Parte | O que mudou |
+|---|---|
+| **Tema** (`.streamlit/config.toml`) | Violeta `#8B5CF6` como cor de destaque, fundo `#0B0B10`, bordas `#262630`, cantos de 0,75 rem, fonte Inter (Google Fonts, com a sem serifa do sistema como reserva) e barra lateral um tom abaixo. |
+| **Cabeçalho** | Selos (`st.badge`) com o modo, a UF e a data dos dados. A frase do modo continua no corpo da página: no celular a barra lateral fica fechada. |
+| **Cartões** | Ranking, mapa e ficha em `st.container(border=True)`; indicadores da ficha e da busca com `st.metric(border=True)`. |
+| **Barras** | Score e percentil com `color="primary"` (violeta), no lugar do verde/vermelho. Decisão do José: um único acento, como na referência; o comprimento da barra já mostra o valor. |
+| **Mapa** | Fundo escuro (`carto-darkmatter`) e escala do roxo escuro (score 0) ao lavanda quase branco (score 100), da família violeta do Tailwind CSS. No fundo escuro, os melhores municípios são os mais claros, os que mais aparecem. O município localizado ganha borda branca (antes vermelha). |
+
+Opção oferecida e recusada pelo José: uma linha de indicadores-resumo no topo (KPIs), como na referência; preferiu só reestilizar o que já existia.
+
+Testes: o `AppTest` percorreu 13 situações depois de cada passo (os dois modos, pesos CRITIC, peso manual virando "Personalizados", todos os pesos em zero, AC sem municípios no Converter, filtro de UF, intervalo, busca no mesmo modo e no outro, botão de troca de modo e município sem dados), sem nenhuma falha; o visual foi conferido no navegador.
 
 ---
 
