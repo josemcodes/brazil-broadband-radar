@@ -748,22 +748,50 @@ if selecionado is not None:
 
         # Indicadores, em duas linhas de 4 números.
         cresc = selecionado["crescimento_12m"]
-        # (rótulo, valor, texto do ícone "?"; None = sem ícone)
+        # Leitura por domicílio, só para ajudar quem lê: um contrato de banda larga atende
+        # a casa toda, e "7,9 por 100 habitantes" parece "7,9% das pessoas". O score
+        # continua usando a densidade por habitante (população e acessos do mesmo ano;
+        # os domicílios são do Censo 2022, então esta conta sai um pouco alta).
+        # Texto curto na linha de baixo do card (cabe num notebook); o número exato vai no "?".
+        por_100_dom = selecionado["acessos"] / selecionado["domicilios_total"] * 100
+        if pd.isna(por_100_dom):
+            leitura_dom, conta_dom = None, ""
+        else:
+            conta_dom = f" Aqui: {br(f'{por_100_dom:.1f}')} acessos por 100 domicílios."
+            if por_100_dom >= 100:
+                leitura_dom = "mais de 1 por casa"
+            elif por_100_dom < 1:
+                leitura_dom = "menos de 1 em cada 100 casas"
+            else:
+                leitura_dom = f"≈ 1 em cada {100 / por_100_dom:.0f} casas"
+        # (rótulo, valor, texto do ícone "?" (None = sem ícone), linha de baixo (None = sem))
         numeros = [
-            ("População (2026)", br(f"{selecionado['populacao_2026']:,.0f}"), None),
-            ("Acessos de banda larga", br(f"{selecionado['acessos']:,.0f}"), None),
-            ("Densidade (acessos/100 hab.)", br(f"{selecionado['densidade']:.1f}"), None),
-            ("Domicílios sem banda larga", br(f"{selecionado['domicilios_sem_bl']:,.0f}"), None),
+            ("População (2026)", br(f"{selecionado['populacao_2026']:,.0f}"), None, None),
+            ("Acessos de banda larga", br(f"{selecionado['acessos']:,.0f}"), None, None),
+            ("Densidade (acessos/100 hab.)", br(f"{selecionado['densidade']:.1f}"),
+             "Contratos de banda larga fixa para cada 100 moradores. Não é a parte das pessoas com "
+             "internet: um contrato atende a casa toda. Por isso, embaixo, a mesma conta por domicílio "
+             "(com os domicílios do Censo 2022, que saem um pouco desatualizados)." + conta_dom + " O score "
+             "usa a conta por habitante; a ordem dos municípios quase não muda entre as duas "
+             "(Spearman 0,99 no Expandir e 0,96 no Converter).",
+             leitura_dom),
+            ("Domicílios sem banda larga", br(f"{selecionado['domicilios_sem_bl']:,.0f}"), None, None),
             ("Fibra", br(f"{selecionado['part_fibra']:.1%}"),
              "Parte dos acessos de banda larga do município que chega por fibra óptica, somando todas as "
-             "prestadoras (não só a Vivo). O resto chega por cabo coaxial, rádio, satélite ou cabo metálico."),
-            ("Via satélite", br(f"{selecionado['part_satelite']:.1%}"), None),
-            ("Participação da Vivo", br(f"{selecionado['part_vivo']:.1%}"), None),
-            ("Crescimento em 12 meses", "sem dado" if pd.isna(cresc) else br(f"{cresc:+.1%}"), None),
+             "prestadoras (não só a Vivo). O resto chega por cabo coaxial, rádio, satélite ou cabo metálico.",
+             None),
+            ("Via satélite", br(f"{selecionado['part_satelite']:.1%}"), None, None),
+            ("Participação da Vivo", br(f"{selecionado['part_vivo']:.1%}"), None, None),
+            ("Crescimento em 12 meses", "sem dado" if pd.isna(cresc) else br(f"{cresc:+.1%}"), None, None),
         ]
         for inicio in (0, 4):
-            for coluna, (rotulo, valor, ajuda) in zip(st.columns(4), numeros[inicio:inicio + 4]):
-                coluna.metric(rotulo, valor, help=ajuda, border=True)
+            for coluna, (rotulo, valor, ajuda, embaixo) in zip(st.columns(4), numeros[inicio:inicio + 4]):
+                # A linha de baixo usa o "delta" do st.metric, em cinza e sem seta: aqui não
+                # é uma variação, só uma leitura complementar do número.
+                # height="stretch": os cards de uma linha ficam da mesma altura, mesmo com a
+                # linha de baixo em só um deles.
+                coluna.metric(rotulo, valor, delta=embaixo, delta_color="off", delta_arrow="off",
+                              help=ajuda, border=True, height="stretch")
 
         # Decomposição do score: cada pilar soma (peso ÷ soma dos pesos) × percentil × 100.
         # Com pesos iguais no Expandir, cada pilar vale até 25 pontos; no Converter, até 20.
