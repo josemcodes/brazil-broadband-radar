@@ -6,7 +6,7 @@ Dados da Anatel (acessos de banda larga fixa), do IBGE (Censo 2022 e estimativas
 
 **App no ar:** [brazil-broadband-radar.streamlit.app](https://brazil-broadband-radar.streamlit.app/)
 
-![Visão geral do app: filtros e pesos na barra lateral, ranking do modo Expandir com os alertas e o mapa de oportunidades](docs/img/app_visao_geral.png)
+![Visão geral do app: filtros e pesos na barra lateral, ranking do modo Expandir com os alertas e o Score Map](docs/img/app_visao_geral.png)
 
 > **Summary (English).** A case study built only on public data (Anatel broadband accesses, IBGE census and population estimates, and the Ipea municipal map) that ranks Brazil's 5,570 municipalities by how much room fixed broadband has to grow. Vivo was chosen as the reference operator, which defines two decision modes: **Expand** (municipalities where Vivo has no fiber network) and **Convert** (where Vivo already has fiber but a low market share). Each municipality gets a transparent 0–100 score built from four pillars (demand, saturation, purchasing power and competition), converted to percentiles within its mode, with adjustable weights in a Streamlit app. A sensitivity analysis shows the overall ranking is robust to the weight choices (Spearman 0.83–0.99), and data-quality alerts flag municipalities whose low broadband density may be a reporting artifact. Built with DuckDB, SQL, Python and Streamlit, with every step reproducible from raw data. This is an independent case study with public data, not affiliated with Vivo or Telefônica Brasil.
 
@@ -36,7 +36,7 @@ Tudo é feito com **dados públicos e agregados por município**: nenhum dado pe
 ## O que o app faz
 
 - **Ranking** dos municípios do modo escolhido, com o score de 0 a 100 e os alertas de qualidade de cada um.
-- **Mapa de oportunidades** (coroplético), ao lado do ranking, colorido pelo score em 4 faixas, do lavanda claro (0–25, potencial muito baixo) ao roxo profundo (75–100, muito alto), com filtro por UF.
+- **Score Map** (mapa coroplético), ao lado do ranking, colorido pelo score em 4 faixas, do lavanda claro (0–25, potencial muito baixo) ao roxo profundo (75–100, muito alto), com filtro por UF.
 - **Pesos ajustáveis:** três conjuntos de pesos: **iguais** (o padrão), **definidos pelos dados** (método CRITIC) ou **personalizados**, com cada pilar de 0 a 5 (com duas casas decimais). Ao mudar, ranking e mapa se refazem na hora.
 - **Busca** em qualquer um dos 5.571 municípios. Se o município estiver no outro modo ou fora da UF filtrada, o app explica e leva até ele.
 - **Ficha do município:** os indicadores e **de onde vem cada ponto do score**, pilar por pilar, com a mediana do modo para comparar.

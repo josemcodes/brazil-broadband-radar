@@ -389,7 +389,7 @@ Alternativa não adotada: média geométrica, que penaliza o desequilíbrio. Pod
 ### Melhorias no app depois da Etapa 7 (pedidas pelo José ao usar o app)
 
 - **Explicações:** ícone "?" no modo, nos pesos, nas colunas do ranking, no título do mapa e na "Fibra" da ficha; alertas com o mesmo nome e ícone em todo lugar (⚠️ / 🛰️) e uma legenda "O que significam os alertas?".
-- **Layout:** ranking e mapa lado a lado, com a mesma altura; colunas Posição e UF estreitas; zoom do mapa recalculado para o quadro (largura em px e altura na projeção de Mercator); título "Mapa de oportunidades" (é um mapa coroplético, não um heatmap).
+- **Layout:** ranking e mapa lado a lado, com a mesma altura; colunas Posição e UF estreitas; zoom do mapa recalculado para o quadro (largura em px e altura na projeção de Mercator); título "Mapa de oportunidades" (é um mapa coroplético, não um heatmap; renomeado para "Score Map" a pedido do José em 19/12/2026).
 - **Intervalo do ranking:** barra com duas pontas (padrão 1º a 30º) e caixas De / Até; cada combinação de modo e UF guarda o seu intervalo.
 - **Barras:** score e percentis com `color="auto"` (verde acima da metade da escala, vermelho abaixo). *Trocado pelo violeta do tema em 19/12/2026 (abaixo).*
 - **Ficha:** resumo "O que o score quer dizer", montado por regras (pilar com percentil ≥ 0,7 a favor, ≤ 0,3 contra; leitura do tipo de oportunidade pela saturação). Testado nos 5.570 municípios: corrigidos o "entre os 100% melhores" do último colocado (na metade de baixo, conta-se a partir do fim) e a leitura de oportunidade no fim do ranking (só na metade de cima).

@@ -564,6 +564,7 @@ if escolha is not None:
 # Em telas largas, o ranking fica à esquerda e o mapa à direita, ocupando a largura que
 # sobrava ao lado da tabela. Em telas estreitas (celular), o Streamlit empilha as colunas.
 ALTURA_BLOCO = ALTURA_MAPA_PX  # mesma altura para a tabela e o mapa, para os dois ficarem alinhados
+ALTURA_LEGENDA_PX = 72        # faixa embaixo do mapa para a legenda das cores
 # Alinhamento: as duas colunas têm a mesma sequência no topo (título e, logo abaixo, a
 # tabela ou o mapa, com a mesma altura). Qualquer texto extra entre o título e a tabela
 # empurraria a tabela para baixo do mapa; por isso a frase "Mostrando..." fica embaixo.
@@ -629,9 +630,9 @@ with coluna_mapa.container(border=True):
     # Mostra só os municípios do modo (e da UF, se filtrada); os outros ficam sem cor.
     # choropleth_map desenha com WebGL sobre um mapa de fundo (MapLibre), o que aguenta
     # milhares de contornos melhor que o mapa em SVG (px.choropleth).
-    # "Mapa de oportunidades": é um mapa coroplético (cada município pintado pelo seu
+    # "Score Map" (nome escolhido pelo José): é um mapa coroplético (cada município pintado pelo seu
     # score), e não um heatmap, que costuma indicar manchas de densidade de pontos.
-    st.subheader(":material/map: Mapa de oportunidades", help=(
+    st.subheader(":material/map: Score Map", help=(
         "Cada município é pintado pela faixa de score do modo escolhido: quanto mais escuro o "
         "roxo, maior a oportunidade (0–25 muito baixo, 25–50 baixo, 50–75 bom, 75–100 muito alto). Só aparecem os municípios do modo (e da UF, se filtrada). Passe o mouse "
         "para ver o nome, a posição e o score."
@@ -671,14 +672,20 @@ with coluna_mapa.container(border=True):
                 marker_line_width=3, marker_line_color="white", hoverinfo="skip",
             ))
         mapa.update_layout(
-            margin=dict(l=0, r=0, t=0, b=0), height=ALTURA_BLOCO,
+            # A legenda fica numa faixa embaixo do mapa (margem inferior). A área do mapa
+            # continua com ALTURA_BLOCO, a altura usada no cálculo do zoom.
+            margin=dict(l=0, r=0, t=0, b=ALTURA_LEGENDA_PX), height=ALTURA_BLOCO + ALTURA_LEGENDA_PX,
             paper_bgcolor="rgba(0,0,0,0)",   # fundo transparente: o quadro fica com a cor do cartão
-            # Barra de cores (legenda do score) com texto claro, para ler no fundo escuro.
-            # Legenda com o nome de cada faixa, no meio da faixa.
+            # Legenda horizontal, na largura do mapa: ao lado, ela tirava metade do quadro
+            # em telas estreitas. Cada faixa mostra o nome e o intervalo, em duas linhas,
+            # no meio da faixa; texto claro, para ler no fundo escuro.
             coloraxis_colorbar=dict(
-                title=dict(font=dict(color="#E6E6EE")), tickfont=dict(color="#9A9AAE"),
+                orientation="h", x=0.5, xanchor="center", y=0, yanchor="top", ypad=8,
+                len=1, thickness=12, outlinewidth=0,
+                title=dict(text="Score", side="top", font=dict(color="#E6E6EE")),
+                tickfont=dict(color="#9A9AAE", size=11),
                 tickvals=[(ini + fim) / 2 for ini, fim, _, _ in FAIXAS_MAPA],
-                ticktext=[f"{nome} ({ini}–{fim})" for ini, fim, _, nome in FAIXAS_MAPA],
+                ticktext=[f"{nome}<br>{ini}–{fim}" for ini, fim, _, nome in FAIXAS_MAPA],
             ),
         )
         st.plotly_chart(mapa, width="stretch")
