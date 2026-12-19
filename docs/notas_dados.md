@@ -410,6 +410,8 @@ O José pediu um visual mais próximo de um painel moderno, a partir de uma imag
 
 Opção oferecida e recusada pelo José: uma linha de indicadores-resumo no topo (KPIs), como na referência; preferiu só reestilizar o que já existia.
 
+**Clique no ranking e no mapa (19/12/2026, pedido do José):** clicar numa linha da tabela ou num município do mapa localiza o município, como a busca. Os dois usam o `on_select` do Streamlit com um callback (`localizar_clicado`) que escreve o rótulo "Nome/UF" na key `busca`; como no `ir_para`, só um callback pode mudar um controle já desenhado. A tabela ganhou a coluna de marcação do Streamlit e vem com a linha do município localizado já marcada (`selection_default`). No mapa, só a camada dos municípios conta (a do contorno branco é ignorada), e só o clique em um ponto (`selection_mode="points"`): arrastar continua movendo o mapa. A key da tabela e do mapa inclui o município localizado, para a marcação não ficar presa numa linha que já mudou. Testado no navegador: o clique em Sapezal (tabela) e em Brasnorte (mapa, vizinho de Sapezal) abriu a ficha de cada um. O `AppTest` não simula cliques nesses componentes; ele confere que o resto continua funcionando.
+
 Testes: o `AppTest` percorreu 13 situações depois de cada passo (os dois modos, pesos CRITIC, peso manual virando "Personalizados", todos os pesos em zero, AC sem municípios no Converter, filtro de UF, intervalo, busca no mesmo modo e no outro, botão de troca de modo e município sem dados), sem nenhuma falha; o visual foi conferido no navegador.
 
 ---

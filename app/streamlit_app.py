@@ -14,6 +14,7 @@ disco; nas seguintes, devolvem o resultado guardado na memória.
 
 import json
 import math
+from functools import partial
 from pathlib import Path
 
 import pandas as pd
@@ -284,6 +285,24 @@ def ir_para(modo: str) -> None:
     """
     st.session_state["modo"] = modo
     st.session_state["uf"] = TODAS_UFS
+
+
+def localizar_clicado(chave: str, rotulos: list[str]) -> None:
+    """Callback do clique numa linha do ranking ou num município do mapa.
+
+    Faz o mesmo que escolher o município na busca: escreve o rótulo ("Nome/UF") na
+    key "busca". Como em ir_para, isso só é permitido num callback. `chave` é a key
+    da tabela ou do mapa, onde o Streamlit guarda o que foi clicado; `rotulos` são os
+    rótulos na ordem das linhas da tabela ou dos municípios do mapa.
+    """
+    selecao = st.session_state[chave].selection
+    if "rows" in selecao:       # tabela: posições das linhas clicadas
+        posicoes = selecao["rows"]
+    else:                       # mapa: só a camada 0 (a dos municípios; a 1 é o contorno)
+        posicoes = [p["point_index"] for p in selecao["points"] if p.get("curve_number") == 0]
+    # Clicar de novo no que já estava marcado desmarca: a lista vem vazia e a busca fica como está.
+    if posicoes:
+        st.session_state["busca"] = rotulos[posicoes[0]]
 
 
 # Para o resumo da ficha: o que cada pilar quer dizer quando é forte ou fraco.
@@ -588,10 +607,23 @@ with coluna_ranking.container(border=True):
     tabela = ranking.iloc[intervalo[0] - 1:intervalo[1]].assign(
         alertas=lambda d: d.apply(texto_alertas, axis=1)
     )
+    # Clicar numa linha localiza o município, como a busca. A key muda com o que está
+    # na tela (modo, UF, intervalo e município localizado): assim a marcação do clique
+    # some quando a tabela muda, em vez de ficar numa linha que já não é a mesma.
+    chave_tabela = f"tabela_{modo}_{uf}_{intervalo[0]}_{intervalo[1]}_{escolha}"
+    rotulos_tabela = (tabela["nome_municipio"] + "/" + tabela["uf"]).tolist()
     st.dataframe(
         tabela[["posicao_app", "nome_municipio", "uf", "score_app", "alertas"]],
         hide_index=True,
         height=ALTURA_BLOCO,
+        key=chave_tabela,
+        # partial: o st.dataframe não tem args, então os argumentos vão "presos" ao callback.
+        on_select=partial(localizar_clicado, chave_tabela, rotulos_tabela),
+        selection_mode="single-row",
+        # Se o município localizado está entre as linhas mostradas, a linha dele já vem marcada.
+        selection_default=(
+            {"selection": {"rows": [rotulos_tabela.index(escolha)]}} if escolha in rotulos_tabela else None
+        ),
         # Larguras em pixels por coluna (~800 px no total). A tabela ocupa a largura da
         # coluna; o que sobra é dividido igualmente entre as colunas da tabela (regra do
         # Streamlit), mas, ao lado do mapa, sobra pouco.
@@ -689,7 +721,16 @@ with coluna_mapa.container(border=True):
                 ticktext=[f"{nome}<br>{ini}–{fim}" for ini, fim, _, nome in FAIXAS_MAPA],
             ),
         )
-        st.plotly_chart(mapa, width="stretch")
+        # Clicar num município do mapa localiza ele, como a busca (mesmo callback da
+        # tabela). Só o clique em um ponto ("points"): sem seleção por caixa ou laço,
+        # e arrastar continua movendo o mapa. Key com o município localizado pelo
+        # mesmo motivo da tabela.
+        chave_mapa = f"mapa_{modo}_{uf}_{escolha}"
+        rotulos_mapa = (ranking["nome_municipio"] + "/" + ranking["uf"]).tolist()
+        st.plotly_chart(
+            mapa, width="stretch", key=chave_mapa, selection_mode="points",
+            on_select=partial(localizar_clicado, chave_mapa, rotulos_mapa),
+        )
     else:
         st.info("Mapa indisponível: rode python -m src.malha para gerar data/gold/malha_municipios.geojson.")
 
