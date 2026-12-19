@@ -32,27 +32,19 @@ GOLD_PESOS = ROOT / "data" / "gold" / "pesos_critic.json"         # gerado por p
 ALTURA_MAPA_PX = 520
 LARGURA_MAPA_PX = 600
 
-# Escala de cor do mapa, do score 0 ao 100: de um cinza-violeta apagado, perto do fundo
-# escuro do mapa, a um violeta vivo, no tom do tema (.streamlit/config.toml). Quanto mais
-# forte o violeta, melhor o score. Os 7 tons têm o mesmo matiz (265°, em HSL), com a
-# saturação subindo de 5% a 95% e a claridade de 17% a 66%. A escala não vai até o roxo
-# escuro nem até o branco: roxo escuro sumiria no fundo, e branco pareceria um tom fraco.
-#
-# Cada tom vem com a posição (score ÷ 100) onde começa. O score é uma média de percentis,
-# e médias se concentram no meio: metade dos municípios fica entre 40 e 60 (nos dois modos,
-# do 1º ao 3º quartil). Numa escala linear, essa faixa pegaria pouco mais de um tom e o mapa
-# ficaria quase todo igual; por isso há mais degraus entre 30 e 70. A legenda continua de 0
-# a 100, com os valores reais: muda só onde cada cor começa.
-ESCALA_MAPA = [
-    [0.00, "#2B292E"],
-    [0.30, "#3E334D"],
-    [0.42, "#503773"],
-    [0.50, "#61359F"],
-    [0.58, "#712CD1"],
-    [0.70, "#853DE9"],
-    [0.85, "#9B56FB"],
-    [1.00, "#9B56FB"],
+# Escala de cor do mapa: 4 faixas fixas de score, do lavanda claro (pouco potencial) ao
+# roxo profundo (muito potencial). Quanto mais escuro o roxo, maior a oportunidade.
+# Cores escolhidas pelo José. Faixas, e não um degradê contínuo: cada cor tem um
+# significado que se lê na legenda.
+FAIXAS_MAPA = [  # (início, fim, cor, nome da faixa)
+    (0, 25, "#E8DDF3", "Muito baixo"),
+    (25, 50, "#A77ACB", "Baixo"),
+    (50, 75, "#7136A8", "Bom"),
+    (75, 100, "#3D146B", "Muito alto"),
 ]
+# No Plotly, uma escala em degraus repete cada cor no início e no fim da sua faixa
+# (posições de 0 a 1 = score ÷ 100), sem transição entre uma faixa e a seguinte.
+ESCALA_MAPA = [[pos / 100, cor] for ini, fim, cor, _ in FAIXAS_MAPA for pos in (ini, fim)]
 
 # Pilar -> (coluna de percentil no arquivo gold, rótulo no app).
 PILARES = {
@@ -640,8 +632,8 @@ with coluna_mapa.container(border=True):
     # "Mapa de oportunidades": é um mapa coroplético (cada município pintado pelo seu
     # score), e não um heatmap, que costuma indicar manchas de densidade de pontos.
     st.subheader(":material/map: Mapa de oportunidades", help=(
-        "Cada município é pintado pelo score do modo escolhido: quanto mais forte o violeta, maior a "
-        "oportunidade. Só aparecem os municípios do modo (e da UF, se filtrada). Passe o mouse "
+        "Cada município é pintado pela faixa de score do modo escolhido: quanto mais escuro o "
+        "roxo, maior a oportunidade (0–25 muito baixo, 25–50 baixo, 50–75 bom, 75–100 muito alto). Só aparecem os municípios do modo (e da UF, se filtrada). Passe o mouse "
         "para ver o nome, a posição e o score."
     ))
     if GOLD_MALHA.exists():
@@ -665,7 +657,7 @@ with coluna_mapa.container(border=True):
             map_style="carto-darkmatter",         # mapa de fundo escuro, no tom do app
             center=centro,
             zoom=zoom,
-            opacity=0.85,
+            opacity=1,                            # cores exatas das faixas, sem o fundo escuro misturado
         )
         mapa.update_traces(marker_line_width=0)   # sem borda: com 5 mil municípios, a borda vira um borrão
         if selecionado is not None:
@@ -682,7 +674,12 @@ with coluna_mapa.container(border=True):
             margin=dict(l=0, r=0, t=0, b=0), height=ALTURA_BLOCO,
             paper_bgcolor="rgba(0,0,0,0)",   # fundo transparente: o quadro fica com a cor do cartão
             # Barra de cores (legenda do score) com texto claro, para ler no fundo escuro.
-            coloraxis_colorbar=dict(title=dict(font=dict(color="#E6E6EE")), tickfont=dict(color="#9A9AAE")),
+            # Legenda com o nome de cada faixa, no meio da faixa.
+            coloraxis_colorbar=dict(
+                title=dict(font=dict(color="#E6E6EE")), tickfont=dict(color="#9A9AAE"),
+                tickvals=[(ini + fim) / 2 for ini, fim, _, _ in FAIXAS_MAPA],
+                ticktext=[f"{nome} ({ini}–{fim})" for ini, fim, _, nome in FAIXAS_MAPA],
+            ),
         )
         st.plotly_chart(mapa, width="stretch")
     else:
