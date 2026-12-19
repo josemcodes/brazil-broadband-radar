@@ -42,7 +42,7 @@ Tudo é feito com **dados públicos e agregados por município**: nenhum dado pe
 - **Ficha do município:** os indicadores e **de onde vem cada ponto do score**, pilar por pilar, com a mediana do modo para comparar.
 - **Explicações no próprio app:** os modos, os pesos e as colunas do ranking têm um ícone "?" com o que cada um significa, e os alertas têm uma legenda.
 
-![Ficha de Anápolis/GO no modo Converter: indicadores, de onde vem cada ponto do score e o resumo em texto](docs/img/app_ficha.png)
+![Ficha de São Gonçalo/RJ no modo Expandir: indicadores, de onde vem cada ponto do score e o resumo em texto](docs/img/app_ficha.png)
 
 ---
 
