@@ -89,9 +89,20 @@ DESCRICAO_MODO = {
 }
 
 
-@st.cache_data
-def carregar_municipios() -> pd.DataFrame:
-    """Lê o arquivo gold do score. Fica em cache: roda uma vez por sessão do servidor."""
+def versao_do_arquivo(caminho: Path) -> int | None:
+    """Data de modificação do arquivo (em nanossegundos), ou None se ele não existir."""
+    return caminho.stat().st_mtime_ns if caminho.exists() else None
+
+
+# O argumento versao não é usado dentro da função: ele só entra na chave do cache.
+# Sem ele, um servidor que já estava no ar continua devolvendo o Parquet antigo
+# depois de um push com dados novos (o código da função não mudou, então o cache
+# acha que o resultado é o mesmo). Foi o que derrubou o app no ar quando o gold
+# ganhou a coluna alerta_mercado_com_fibra (KeyError). max_entries=2: a versão
+# atual e, no máximo, a anterior ficam na memória.
+@st.cache_data(max_entries=2)
+def carregar_municipios(versao: int | None) -> pd.DataFrame:
+    """Lê o arquivo gold do score. Fica em cache até o arquivo mudar."""
     return pd.read_parquet(GOLD_PARQUET)
 
 
@@ -184,9 +195,11 @@ CONJUNTO_CRITIC = "Definidos pelos dados (CRITIC)"
 CONJUNTO_PERSONALIZADO = "Personalizados"
 
 
-@st.cache_data
-def carregar_pesos_critic() -> dict | None:
-    """Lê os pesos CRITIC (gerados por python -m src.pesos). None se o arquivo não existir."""
+@st.cache_data(max_entries=2)
+def carregar_pesos_critic(versao: int | None) -> dict | None:
+    """Lê os pesos CRITIC (gerados por python -m src.pesos). None se o arquivo não existir.
+
+    versao só entra na chave do cache, como em carregar_municipios."""
     if not GOLD_PESOS.exists():
         return None
     with open(GOLD_PESOS, encoding="utf-8") as arquivo:
@@ -204,7 +217,7 @@ def pesos_do_conjunto(conjunto: str, modo: str) -> dict[str, float]:
     """
     pilares = PILARES_POR_MODO[modo]
     if conjunto == CONJUNTO_CRITIC:
-        critic = carregar_pesos_critic()[modo]
+        critic = carregar_pesos_critic(versao_do_arquivo(GOLD_PESOS))[modo]
         return {p: round(critic[p] * len(pilares), 2) for p in pilares}
     return {p: PESO_PADRAO for p in pilares}
 
@@ -408,7 +421,7 @@ if not GOLD_PARQUET.exists():
     st.error("Arquivo data/gold/municipios.parquet não encontrado. Rode antes: python -m src.build")
     st.stop()
 
-municipios = carregar_municipios()
+municipios = carregar_municipios(versao_do_arquivo(GOLD_PARQUET))
 mes_ref = pd.Timestamp(municipios["mes_ref"].iloc[0])
 
 # --- Barra lateral: modo, UF e pesos -----------------------------------------
@@ -436,7 +449,7 @@ with st.sidebar:
     # Conjunto de pesos: iguais (o padrão), CRITIC (definidos pelos dados) ou
     # personalizados (o que o usuário ajustar). Se o JSON do CRITIC não existir, a
     # opção some e um aviso explica como gerá-lo.
-    tem_critic = carregar_pesos_critic() is not None
+    tem_critic = carregar_pesos_critic(versao_do_arquivo(GOLD_PESOS)) is not None
     conjuntos = [CONJUNTO_IGUAIS] + ([CONJUNTO_CRITIC] if tem_critic else []) + [CONJUNTO_PERSONALIZADO]
     st.session_state.setdefault("conjunto_pesos", CONJUNTO_IGUAIS)
     if st.session_state["conjunto_pesos"] not in conjuntos:   # ex.: o JSON sumiu depois de escolhido
