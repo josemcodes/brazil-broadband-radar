@@ -62,7 +62,7 @@ Janela de dados: mediana de julho a setembro de 2026 (Anatel), Censo 2022 e esti
 
 ⚠️ queda de mais de 30% nos acessos em 12 meses (conferir antes de agir) · 🛰️ muito satélite em município urbano (possível demanda reprimida)
 
-- **Expandir:** cidades médias do agronegócio (MT, MS, GO e interior de SP), com renda alta, densidade baixa e mercado pulverizado.
+- **Expandir:** cidades médias do agronegócio (MT, MS, GO e interior de SP), com renda alta, densidade baixa e mercado menos concentrado que o típico do modo (HHI mediano de 2.078 no top 20, contra 4.308 no Expandir).
 - **Converter:** cidades grandes e médias onde a Vivo tem fibra, mas pouca participação (Anápolis 7,0%, Tubarão 4,5%).
 
 ### Por que o 1º colocado está lá

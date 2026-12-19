@@ -335,8 +335,15 @@ FRASE_PILAR = {
                   "mercado já bem conectado ({valor} acessos por 100 habitantes, contra {mediana})"),
     "renda": ("renda acima da maioria (R$ {valor} per capita, contra R$ {mediana})",
               "renda abaixo da maioria (R$ {valor} per capita, contra R$ {mediana})"),
-    "concorrencia": ("mercado pulverizado, sem concorrente dominante (HHI {valor}, contra {mediana})",
-                     "mercado concentrado em poucas prestadoras (HHI {valor}, contra {mediana})"),
+    # Concorrência: o percentil só diz "menos concentrado que a maioria do modo", e não
+    # "pulverizado": a mediana do Expandir é 4.308, e muita cidade "forte" aqui ainda é
+    # dominada por duas prestadoras (São Lourenço do Oeste/SC: HHI 3.173, duas com 77%).
+    # {equivalente} = 10.000 ÷ HHI: em quantas prestadoras do mesmo tamanho o mercado
+    # estaria dividido para dar esse HHI (conta exata, sem corte externo).
+    "concorrencia": ("mercado menos concentrado que a maioria do modo (HHI {valor}, contra {mediana}: "
+                     "{equivalente})",
+                     "mercado mais concentrado que a maioria do modo (HHI {valor}, contra {mediana}: "
+                     "{equivalente})"),
     "conversao": ("a Vivo tem pouca participação ({valor}, contra {mediana}): muitos clientes a conquistar",
                   "a Vivo já tem boa parte do mercado ({valor}, contra {mediana})"),
 }
@@ -367,6 +374,12 @@ def resumo_municipio(linha: pd.Series, modo: str, pesos: dict[str, float], do_mo
             continue
         _, coluna, _, fmt = INDICADOR_DO_PILAR[p]
         valores = {"valor": br(fmt.format(linha[coluna])), "mediana": br(fmt.format(do_modo[coluna].median()))}
+        if p == "concorrencia":
+            n_iguais = math.floor(10_000 / linha["hhi"] + 0.5)
+            valores["equivalente"] = (
+                "praticamente uma prestadora só" if n_iguais <= 1
+                else f"como se {n_iguais} prestadoras do mesmo tamanho dividissem o mercado"
+            )
         percentil = linha[PILARES[p][0]]
         if percentil >= FORTE:
             fortes.append(FRASE_PILAR[p][0].format(**valores))
