@@ -752,29 +752,38 @@ if selecionado is not None:
         # a casa toda, e "7,9 por 100 habitantes" parece "7,9% das pessoas". O score
         # continua usando a densidade por habitante (população e acessos do mesmo ano;
         # os domicílios são do Censo 2022, então esta conta sai um pouco alta).
-        # Texto curto na linha de baixo do card (cabe num notebook); o número exato vai no "?".
+        # Texto curto na linha de baixo do card (cabe num notebook); a conta vai no "?".
+        ajuda_densidade = (
+            "**Número de contratos de banda larga fixa para cada 100 habitantes** "
+            "(acessos ÷ população × 100). Não é a parte das pessoas com internet: um "
+            "contrato costuma atender a casa toda."
+        )
         por_100_dom = selecionado["acessos"] / selecionado["domicilios_total"] * 100
         if pd.isna(por_100_dom):
-            leitura_dom, conta_dom = None, ""
+            leitura_dom = None
         else:
-            conta_dom = f" Aqui: {br(f'{por_100_dom:.1f}')} acessos por 100 domicílios."
+            ajuda_densidade += (
+                "\n\nA linha de baixo faz a mesma conta por casa: "
+                f"{br(f'{selecionado['acessos']:,.0f}')} contratos ÷ "
+                f"{br(f'{selecionado['domicilios_total']:,.0f}')} domicílios (Censo 2022) × 100 = "
+                f"{br(f'{por_100_dom:.1f}')} contratos para cada 100 domicílios."
+            )
+            # "X em cada 10 casas" acompanha a conta do "?" (40,5 por 100 -> 4 em cada 10).
+            # "1 em cada N" arredondava mal: 40,5 virava "1 em cada 2", que seriam 50.
             if por_100_dom >= 100:
-                leitura_dom = "mais de 1 por casa"
-            elif por_100_dom < 1:
-                leitura_dom = "menos de 1 em cada 100 casas"
+                leitura_dom = "mais de 1 contrato por casa"
+            elif por_100_dom < 5:
+                leitura_dom = "menos de 1 em cada 10 casas"
             else:
-                leitura_dom = f"≈ 1 em cada {100 / por_100_dom:.0f} casas"
+                # floor(x + 0,5): arredonda 0,5 para cima (o :.0f do Python levaria 0,5 a 0).
+                leitura_dom = f"≈ {math.floor(por_100_dom / 10 + 0.5)} em cada 10 casas"
+            ajuda_densidade += f" Ou seja, {leitura_dom.removeprefix('≈ ')}."
         # (rótulo, valor, texto do ícone "?" (None = sem ícone), linha de baixo (None = sem))
         numeros = [
             ("População (2026)", br(f"{selecionado['populacao_2026']:,.0f}"), None, None),
             ("Acessos de banda larga", br(f"{selecionado['acessos']:,.0f}"), None, None),
             ("Densidade (acessos/100 hab.)", br(f"{selecionado['densidade']:.1f}"),
-             "Contratos de banda larga fixa para cada 100 moradores. Não é a parte das pessoas com "
-             "internet: um contrato atende a casa toda. Por isso, embaixo, a mesma conta por domicílio "
-             "(com os domicílios do Censo 2022, que saem um pouco desatualizados)." + conta_dom + " O score "
-             "usa a conta por habitante; a ordem dos municípios quase não muda entre as duas "
-             "(Spearman 0,99 no Expandir e 0,96 no Converter).",
-             leitura_dom),
+             ajuda_densidade, leitura_dom),
             ("Domicílios sem banda larga", br(f"{selecionado['domicilios_sem_bl']:,.0f}"), None, None),
             ("Fibra", br(f"{selecionado['part_fibra']:.1%}"),
              "Parte dos acessos de banda larga do município que chega por fibra óptica, somando todas as "
