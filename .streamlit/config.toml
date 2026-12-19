@@ -4,6 +4,9 @@
 # Se o app quebrar, o visitante vê só o tipo do erro; os detalhes (caminhos de
 # pastas, trechos de código, traceback) vão para o log do servidor. O padrão do
 # Streamlit 1.67 é "full", que mostraria tudo para qualquer pessoa.
+# No Streamlit Cloud o traceback apareceu mesmo assim (19/12/2026); por isso o app
+# também tem uma mensagem própria para erro inesperado (try/except no fim do
+# app/streamlit_app.py). Esta linha continua valendo para o que escapar dele.
 showErrorDetails = "type"
 
 # Esconde do visitante as opções de desenvolvedor ("rerun", "limpar cache",
