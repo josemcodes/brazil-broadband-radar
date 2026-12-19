@@ -1,17 +1,8 @@
-"""Checagens de qualidade do banco (data/radar.duckdb).
+"""Checagens de qualidade do banco (data/radar.duckdb), só leitura.
 
-Uso, a partir da raiz do projeto e com o venv ativo, depois do build:
-    python -m src.checks
-
-Só lê o banco (read_only=True): quem escreve é sempre o src/build.py.
-
-Cada checagem é uma consulta SQL que devolve as linhas COM PROBLEMA:
-zero linhas = passou. Assim, quando algo falha, a saída já mostra quais
-municípios ou meses estão errados, e não só "falhou".
-
-Todas as checagens rodam, mesmo depois de uma falha, e o resumo sai no fim.
-O programa termina com código 1 se alguma falhou e 0 se todas passaram
-(é a convenção que ferramentas automáticas usam para saber se deu certo).
+Uso: python -m src.checks, depois do build. Cada checagem é uma consulta que devolve
+as linhas com problema (zero linhas = passou). Todas rodam; sai com código 1 se
+alguma falhou.
 """
 
 import os
@@ -23,20 +14,20 @@ import duckdb
 
 ROOT = Path(__file__).resolve().parents[1]
 DB_PATH = ROOT / "data" / "radar.duckdb"
-MAX_EXEMPLOS = 10  # quantas linhas com problema mostrar por checagem
+MAX_EXEMPLOS = 10  # linhas com problema mostradas por checagem
 
 
 @dataclass
 class Checagem:
     """Uma regra que os dados nunca podem quebrar."""
 
-    nome: str  # o que está sendo checado, numa linha
-    porque: str  # o que dá errado na pipeline se a regra for quebrada
-    sql: str  # consulta que devolve as linhas com problema (zero = passou)
+    nome: str
+    porque: str  # o que dá errado se a regra for quebrada
+    sql: str  # devolve as linhas com problema (zero = passou)
 
 
 # -----------------------------------------------------------------------------
-# Camada clean (01_clean.sql). Origem: docs/notas_dados.md, seção 10.
+# Camada clean (01_clean.sql)
 # -----------------------------------------------------------------------------
 
 
@@ -45,8 +36,7 @@ def checar_codigo_ibge(tabela: str) -> Checagem:
     return Checagem(
         nome=f"{tabela}: cod_ibge único, sem nulos e com 7 dígitos",
         porque="é a chave de todos os joins; duplicado multiplica linhas, inválido some do join",
-        # 'OR cod_ibge IS NULL' é necessário: regexp_full_match(NULL, ...) dá NULL,
-        # e um HAVING NULL é tratado como falso; sem isso, um código nulo passaria.
+        # regexp_full_match(NULL) dá NULL: sem o 'IS NULL', um código nulo passaria.
         sql=f"""
             SELECT cod_ibge, count(*) AS linhas
             FROM {tabela}
@@ -85,7 +75,7 @@ CHECAGENS_CLEAN = [
     Checagem(
         nome="SIDRA 10295 bruto: 2 linhas por município (média e mediana)",
         porque="o max(...) FILTER do pivô esconderia uma linha duplicada em silêncio",
-        # Mesmos filtros do 01_clean.sql: só as categorias Total de sexo, cor e idade.
+        # Mesmos filtros do 01_clean.sql.
         sql="""
             SELECT D1C AS cod_ibge, count(*) AS linhas
             FROM read_json('data/raw/censo2022_t10295_renda_per_capita.json')
@@ -108,9 +98,7 @@ CHECAGENS_CLEAN = [
     Checagem(
         nome="acessos_mediana: Vivo com acessos INTERNET > 0 na janela de referência",
         porque="sem Vivo, o modo Converter e a participação da Vivo perdem o sentido",
-        # Lê a mesma base dos indicadores (mediana, só INTERNET). Parte de parametros
-        # com LEFT JOIN: se não houver nenhuma linha da Vivo, a consulta ainda devolve
-        # o mês, com acessos 0, e a checagem falha.
+        # Parte de parametros (LEFT JOIN): sem linha da Vivo, devolve 0 e falha.
         sql="""
             SELECT p.mes_ref, coalesce(sum(m.acessos), 0) AS acessos_vivo
             FROM parametros AS p
@@ -133,9 +121,7 @@ CHECAGENS_CLEAN = [
     Checagem(
         nome="clean_acessos: soma mensal = arquivo Total da Anatel",
         porque="prova que o UNPIVOT e a leitura dos CSVs não perderam nem duplicaram acessos",
-        # Diferença tem que ser 0, com uma exceção conhecida e explícita: jan-mar/2026
-        # ficam ~26 mil abaixo do Total (revisão posterior da Anatel; notas, seção 3).
-        # Uma tolerância genérica (ex.: 0,1% em todo mês) esconderia problemas novos.
+        # Diferença 0, exceto jan-mar/2026 (~26 mil abaixo do Total; notas, seção 3).
         sql="""
             WITH somas AS (
                 SELECT mes, sum(acessos) AS soma_clean
@@ -158,13 +144,10 @@ CHECAGENS_CLEAN = [
 
 
 # -----------------------------------------------------------------------------
-# Tabela indicadores (02_indicadores.sql). Origem: revisão do sql-reviewer,
-# docs/notas_dados.md, seção 10, e as checagens pedidas no CLAUDE.md.
+# Tabela indicadores (02_indicadores.sql)
 # -----------------------------------------------------------------------------
 
-# Exceção conhecida e explícita: Boa Esperança do Norte/MT foi criado em 2025, não
-# existe no Censo 2022 nem na Anatel 2025. Se um dia passar a ter esses dados, a
-# checagem abaixo falha e avisa que a exceção ficou desatualizada.
+# Boa Esperança do Norte/MT (criado em 2025): sem Censo 2022 nem Anatel 2025.
 MUNICIPIOS_SEM_CENSO = "'5101837'"
 
 CHECAGENS_INDICADORES = [
@@ -180,8 +163,7 @@ CHECAGENS_INDICADORES = [
     Checagem(
         nome="parametros: os 6 meses das duas janelas têm acessos INTERNET em clean_acessos",
         porque="uma data errada (ex.: 2026-08-15) ou um mês que falta não dá erro: só zera a mediana em silêncio",
-        # Cada janela tem 3 meses (centro - 1, centro, centro + 1). Se o mês seguinte
-        # ainda não existisse, a mediana viraria "o menor dos outros dois" sem aviso.
+        # Sem o mês seguinte, a mediana viraria "o menor dos outros dois" sem aviso.
         sql="""
             WITH centros AS (
                 SELECT 'ref' AS periodo, mes_ref AS centro FROM parametros
@@ -203,11 +185,8 @@ CHECAGENS_INDICADORES = [
     Checagem(
         nome="acessos_mediana: confere com uma mediana recalculada a partir de clean_acessos",
         porque="é a base de todos os indicadores; um mês trocado ou uma combinação perdida mudaria tudo",
-        # Recalcula de outro jeito: monta a lista dos 3 meses, ordena e pega o do meio
-        # (list_sort(...)[2]), em vez da fórmula de greatest/least do 02. Depois compara
-        # as duas tabelas nos dois sentidos: sobra o que só existe em uma delas.
-        # EXCEPT ALL, e não EXCEPT: o EXCEPT simples trata as tabelas como conjuntos e
-        # esconderia uma linha duplicada; o ALL conta as repetições.
+        # Recalcula a mediana ordenando os 3 meses e compara nos dois sentidos
+        # (EXCEPT ALL conta linhas duplicadas).
         sql="""
             WITH centros AS (
                 SELECT 'ref' AS periodo, mes_ref AS centro FROM parametros
@@ -271,8 +250,7 @@ CHECAGENS_INDICADORES = [
     Checagem(
         nome="indicadores: soma dos acessos = soma da mediana da janela de referência",
         porque="prova que nenhum join perdeu ou duplicou acessos entre acessos_mediana e indicadores",
-        # IS DISTINCT FROM compara tratando NULL como valor: NULL vs 0 conta como
-        # diferente. Com '<>', NULL <> 0 dá NULL, e a linha não apareceria.
+        # IS DISTINCT FROM: NULL vs 0 conta como diferente (com '<>' daria NULL).
         sql="""
             WITH esperado AS (
                 SELECT sum(acessos) AS acessos FROM acessos_mediana WHERE periodo = 'ref'
@@ -297,8 +275,7 @@ CHECAGENS_INDICADORES = [
     Checagem(
         nome="indicadores: só Boa Esperança do Norte sem Censo e sem crescimento",
         porque="qualquer outro município sem esses dados é um join que falhou",
-        # A comparação '(é a exceção) <> (tem algum campo nulo)' pega os dois erros:
-        # outro município com campo nulo, ou a exceção com dados preenchidos.
+        # Pega outro município com nulo e também a exceção com dados preenchidos.
         sql=f"""
             SELECT cod_ibge, nome_municipio, uf, domicilios_total, renda_pc_media, crescimento_12m
             FROM indicadores
@@ -313,8 +290,7 @@ CHECAGENS_INDICADORES = [
     Checagem(
         nome="indicadores: fatias de acessos <= total e densidade >= 0",
         porque="uma fatia maior que o total indica soma duplicada; densidade negativa é impossível",
-        # Fibra e satélite são meios de acesso diferentes: somados, também cabem no total.
-        # A fibra da Vivo é parte da Vivo e parte da fibra: cabe nas duas.
+        # Fibra + satélite cabem no total; a fibra da Vivo cabe na Vivo e na fibra.
         sql="""
             SELECT cod_ibge, nome_municipio, acessos, acessos_pf, acessos_vivo, acessos_vivo_fibra,
                    acessos_fibra, acessos_satelite, densidade
@@ -331,8 +307,7 @@ CHECAGENS_INDICADORES = [
     Checagem(
         nome="indicadores: participações e % rural entre 0 e 1",
         porque="o score e o app tratam esses campos como frações",
-        # NULL é permitido (sem acessos ou sem Censo): 'NULL NOT BETWEEN ...' dá NULL,
-        # e o WHERE descarta a linha. Quem cuida dos NULL indevidos são as checagens acima.
+        # NULL passa aqui (NOT BETWEEN dá NULL); os nulos indevidos são checados acima.
         sql="""
             SELECT cod_ibge, nome_municipio, part_fibra, part_satelite, part_vivo, part_rural
             FROM indicadores
@@ -356,8 +331,7 @@ CHECAGENS_INDICADORES = [
     Checagem(
         nome="indicadores: HHI entre 0 e 10.000 e >= 10.000 / n_concorrentes",
         porque="fora disso, as participações ou a definição de concorrente estão erradas",
-        # Tolerância de 0,000001: o DOUBLE arredonda, e um monopólio pode dar
-        # 10000,0000000001. HHI nulo só é aceito em município sem acessos.
+        # Tolerância para o arredondamento do DOUBLE; HHI nulo só sem acessos.
         sql="""
             SELECT cod_ibge, nome_municipio, acessos, n_concorrentes, hhi
             FROM indicadores
@@ -370,11 +344,8 @@ CHECAGENS_INDICADORES = [
     Checagem(
         nome="participações de mercado: entre 0 e 1 e somando 1 em cada município",
         porque="o CLAUDE.md pede esta checagem; uma participação fora de 0-1 indica acessos negativos",
-        # A tabela indicadores guarda só o HHI, então as participações são recalculadas
-        # aqui, com a MESMA definição de concorrente do 02_indicadores.sql (se uma mudar,
-        # a outra tem que mudar junto). Honestidade: a soma = 1 é garantida pela própria
-        # conta (cada parte ÷ total); o que esta checagem pega de fato são valores fora de 0-1.
-        # Lê da acessos_mediana (janela de referência), a mesma base do HHI.
+        # Recalcula as participações com a mesma definição de concorrente do 02
+        # (se uma mudar, a outra muda junto).
         sql="""
             WITH concorrentes AS (
                 SELECT cod_ibge,
@@ -401,8 +372,7 @@ CHECAGENS_INDICADORES = [
     Checagem(
         nome="clean_acessos: cada CNPJ em um só grupo econômico em cada mês das duas janelas",
         porque="um CNPJ em dois grupos no mesmo mês entraria nas duas medianas e seria contado duas vezes",
-        # Os 6 meses (3 de cada janela), um a um. Trocar de grupo de um mês para o outro
-        # é permitido (fusões); estar em dois grupos no MESMO mês, não.
+        # Trocar de grupo entre meses é permitido (fusões); dois grupos no mesmo mês, não.
         sql="""
             WITH centros AS (
                 SELECT mes_ref AS centro FROM parametros
@@ -430,16 +400,16 @@ CHECAGENS_INDICADORES = [
 
 
 # -----------------------------------------------------------------------------
-# Tabela score e arquivo gold (03_score.sql). Origem: revisão do sql-reviewer.
+# Tabela score e arquivo gold (03_score.sql)
 # -----------------------------------------------------------------------------
 
-# Mesmo corte da CTE regras do 03_score.sql: se um mudar, o outro muda junto.
+# Mesmo corte da CTE regras do 03_score.sql.
 MIN_VIVO_FIBRA_CONVERTER = 100
 GOLD_PARQUET = "data/gold/municipios.parquet"
 GOLD_MALHA = "data/gold/malha_municipios.geojson"  # gerado por python -m src.malha
 GOLD_PESOS = "data/gold/pesos_critic.json"         # gerado por python -m src.pesos
 
-# Pilares de cada modo (os mesmos do 03_score.sql e do app), em forma de VALUES do SQL.
+# Pilares de cada modo, como VALUES do SQL.
 PILARES_ESPERADOS = {
     "Expandir": ["demanda", "saturacao", "renda", "concorrencia"],
     "Converter": ["demanda", "saturacao", "renda", "concorrencia", "conversao"],
@@ -504,8 +474,7 @@ CHECAGENS_SCORE = [
     Checagem(
         nome="score: sentido de cada percentil (teste de correlação, por modo)",
         porque="um DESC trocado inverte o pilar (ex.: densidade alta viraria 'melhor') sem erro nenhum",
-        # Pilar "maior é melhor" -> correlação positiva com o indicador;
-        # "menor é melhor" -> negativa. Devolve o modo e o pilar com sinal errado.
+        # "Maior é melhor" -> correlação positiva com o indicador; "menor" -> negativa.
         sql="""
             WITH c AS (
                 SELECT modo,
@@ -576,8 +545,7 @@ CHECAGENS_SCORE = [
     Checagem(
         nome="gold: o Parquet tem exatamente as mesmas linhas da tabela score",
         porque="é o arquivo que o app lê; pega um Parquet desatualizado ou parcial",
-        # EXCEPT ALL nos dois sentidos: sobra o que está só em um dos lados, contando
-        # repetições (uma linha duplicada no Parquet também aparece).
+        # EXCEPT ALL nos dois sentidos (conta linhas duplicadas).
         sql=f"""
             (SELECT 'só no Parquet' AS onde, cod_ibge, nome_municipio, score
              FROM (SELECT * FROM read_parquet('{GOLD_PARQUET}') EXCEPT ALL SELECT * FROM score))
@@ -600,10 +568,7 @@ CHECAGENS_SCORE = [
     Checagem(
         nome="gold: a malha do mapa tem exatamente os municípios da tabela score, com código em texto",
         porque="município sem contorno some do mapa; código numérico na malha não casa com cod_ibge",
-        # O GeoJSON é um objeto com uma lista 'features'. O read_json lê só o que foi
-        # declarado em columns (o código de cada feature) e ignora as coordenadas.
-        # O código é lido como JSON, e não como VARCHAR, para a checagem ver o tipo
-        # gravado no arquivo: declarado como VARCHAR, um número viraria texto sozinho.
+        # Lê só o código de cada feature, como JSON, para ver o tipo gravado no arquivo.
         sql=f"""
             WITH malha AS (
                 SELECT f.properties.cod_ibge AS cod_json
@@ -629,9 +594,7 @@ CHECAGENS_SCORE = [
     Checagem(
         nome="gold: pesos CRITIC com os pilares de cada modo, todos > 0 e somando 1",
         porque="o app oferece esses pesos como opção; pilar faltando ou soma diferente de 1 mudaria o score",
-        # read_text lê o arquivo inteiro como texto; ::JSON o transforma num valor JSON.
-        # json_keys lista os pilares gravados em cada modo, e o peso é lido pelo caminho
-        # '$.Modo.pilar'. Se o arquivo não existir, a consulta não roda e conta como falha.
+        # Arquivo ausente: a consulta não roda e conta como falha.
         sql=f"""
             WITH arquivo AS (SELECT content::JSON AS j FROM read_text('{GOLD_PESOS}')),
             esperado AS (
@@ -662,10 +625,8 @@ CHECAGENS_SCORE = [
 
 
 # -----------------------------------------------------------------------------
-# Relatório de investigação: NÃO faz o programa falhar. Lista casos conhecidos
-# e aceitos que precisam ser olhados (docs/notas_dados.md, alertas da seção 7),
-# os municípios que não cruzaram entre as bases (pedido do CLAUDE.md) e o topo
-# de cada modo com os alertas.
+# Relatório de investigação: só informa, nunca falha (casos conhecidos, municípios
+# que não cruzaram entre as bases, topo de cada modo com os alertas).
 # -----------------------------------------------------------------------------
 
 
@@ -685,9 +646,8 @@ RELATORIOS = [
             "esperado: só Boa Esperança do Norte (5101837), sem Censo e sem Anatel na janela "
             "de comparação; 'falta' na Anatel = soma das medianas da janela igual a 0"
         ),
-        # concat_ws junta os textos com ', ' e pula os NULL: só sobram as bases que faltam.
-        # A Anatel é lida da acessos_mediana (a janela inteira, como nos indicadores).
-        # Segunda parte: códigos que a Anatel tem e a população 2026 não (NOT EXISTS).
+        # concat_ws pula os NULL: só sobram as bases que faltam. A 2ª parte lista
+        # códigos que a Anatel tem e a população 2026 não.
         sql="""
             WITH ref AS (
                 SELECT cod_ibge FROM acessos_mediana
@@ -813,8 +773,7 @@ def rodar_checagens(con: duckdb.DuckDBPyConnection, checagens: list[Checagem]) -
     """Roda cada checagem, mostra o resultado e devolve quantas falharam."""
     falhas = 0
     for c in checagens:
-        # Uma checagem que nem consegue rodar (ex.: Parquet que não existe) conta como
-        # falha, com a mensagem do DuckDB, e as outras continuam rodando.
+        # Consulta que nem roda conta como falha; as outras continuam.
         try:
             cursor = con.execute(c.sql)
             linhas = cursor.fetchall()
@@ -829,7 +788,7 @@ def rodar_checagens(con: duckdb.DuckDBPyConnection, checagens: list[Checagem]) -
             continue
 
         falhas += 1
-        colunas = [d[0] for d in cursor.description]  # nomes das colunas do resultado
+        colunas = [d[0] for d in cursor.description]
         print(f"[FALHA] {c.nome}")
         print(f"        Por que importa: {c.porque}")
         print(f"        {len(linhas)} linha(s) com problema. Exemplos:")
@@ -842,7 +801,6 @@ def rodar_checagens(con: duckdb.DuckDBPyConnection, checagens: list[Checagem]) -
 def imprimir_tabela(colunas: list[str], linhas: list[tuple]) -> None:
     """Imprime linhas como uma tabela de texto simples, com colunas alinhadas."""
     textos = [["-" if v is None else str(v) for v in linha] for linha in linhas]
-    # Largura de cada coluna = o maior texto dela, contando o cabeçalho.
     larguras = [max([len(col)] + [len(t[i]) for t in textos]) for i, col in enumerate(colunas)]
     print("    " + "  ".join(col.ljust(w) for col, w in zip(colunas, larguras)))
     for t in textos:
@@ -862,8 +820,7 @@ def mostrar_relatorios(con: duckdb.DuckDBPyConnection, relatorios: list[Relatori
 
 
 def main() -> None:
-    # Os SQL citam caminhos relativos ('data/raw/...'): eles partem da raiz do projeto.
-    os.chdir(ROOT)
+    os.chdir(ROOT)  # os SQL usam caminhos relativos à raiz
 
     if not DB_PATH.exists():
         print(f"[erro] banco não encontrado em {DB_PATH}. Rode antes: python -m src.build")

@@ -1,21 +1,8 @@
-"""Pesos definidos pelos dados (método CRITIC): uma opção a mais de pesos no app.
+"""Pesos definidos pelos dados (CRITIC), gravados em data/gold/pesos_critic.json.
 
-Uso, a partir da raiz do projeto e com o venv ativo, depois do build:
-    python -m src.pesos
-
-Grava data/gold/pesos_critic.json, que o app oferece como alternativa aos pesos
-iguais. Não muda o score padrão (pesos iguais): só propõe outros pesos para os mesmos percentis.
-
-Por que CRITIC, e não um modelo treinado: não há, nos dados públicos, um alvo que diga
-"aqui era uma boa oportunidade". O crescimento dos acessos de 2025 para 2026 não é
-previsto pelos pilares (R² perto de zero), e o crescimento da fibra da Vivo mede onde a
-Vivo já era forte, não onde há espaço (docs/notas_dados.md, seção 14). Sem alvo, o CRITIC
-tira os pesos da estrutura dos próprios dados:
-
-    peso = desvio-padrão do indicador × soma de (1 − correlação com cada um dos outros)
-
-Pesa mais o indicador que VARIA mais (ajuda a separar os municípios) e que REPETE MENOS
-os outros (traz informação nova).
+Uso: python -m src.pesos, depois do build. Não muda o score padrão (pesos iguais).
+peso = desvio-padrão × soma de (1 − correlação com os outros): pesa mais o pilar
+que varia mais e repete menos os outros. Por que não um modelo: notas, seção 14.
 """
 
 import json
@@ -28,11 +15,8 @@ ROOT = Path(__file__).resolve().parents[1]
 GOLD_PARQUET = ROOT / "data" / "gold" / "municipios.parquet"
 SAIDA = ROOT / "data" / "gold" / "pesos_critic.json"
 
-# Pilar -> (coluna do indicador, transformação, sentido). Sentido +1 = maior é melhor.
-# A transformação foi escolhida pela assimetria medida em cada indicador:
-#   domicílios urbanos: assimetria 16 (o maior tem 164 vezes a mediana); com log, 0,34
-#   renda: assimetria 0,84 a 1,36; com log, perto de 0
-#   densidade, HHI e participação da Vivo: já bem comportados; o log piora a densidade
+# Pilar -> (coluna, transformação, sentido). Sentido +1 = maior é melhor; log nos
+# indicadores muito assimétricos.
 PILARES = {
     "demanda": ("domicilios_urbanos", "log", +1),
     "saturacao": ("densidade", "nenhuma", -1),
@@ -47,12 +31,9 @@ PILARES_POR_MODO = {
 
 
 def normalizar(valores: pd.Series, transformacao: str, sentido: int) -> pd.Series:
-    """Deixa o indicador entre 0 e 1, no sentido "1 = melhor".
+    """Reescala para 0 a 1 ("1 = melhor"), com corte nos percentis 1 e 99.
 
-    O score usa percentis; aqui é diferente porque o CRITIC precisa da DISPERSÃO real
-    dos valores (um percentil tem sempre a mesma dispersão). Por isso: log onde a escala
-    é muito torta, corte nos percentis 1 e 99 (para um valor extremo não achatar os
-    outros) e reescala para 0 a 1.
+    Não usa percentis: o CRITIC precisa da dispersão real dos valores.
     """
     x = valores.astype(float)
     if transformacao == "log":
@@ -66,8 +47,8 @@ def normalizar(valores: pd.Series, transformacao: str, sentido: int) -> pd.Serie
 def critic(normalizados: pd.DataFrame) -> pd.Series:
     """Pesos CRITIC: desvio-padrão × soma de (1 − correlação), reescalados para somar 1."""
     desvio = normalizados.std()
-    correlacao = normalizados.corr()             # Pearson, entre os indicadores normalizados
-    informacao = desvio * (1 - correlacao).sum()  # a diagonal soma 0 (1 − 1), só os outros contam
+    correlacao = normalizados.corr()
+    informacao = desvio * (1 - correlacao).sum()  # a diagonal soma 0
     return informacao / informacao.sum()
 
 

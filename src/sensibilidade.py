@@ -1,17 +1,8 @@
-"""Análise de sensibilidade do score (Etapa 6).
+"""Análise de sensibilidade do score: o ranking muda muito com outras escolhas?
 
-Uso, a partir da raiz do projeto e com o venv ativo, depois do build:
-    python -m src.sensibilidade
-
-Pergunta: se as escolhas do score fossem outras (pesos, renda média ou mediana),
-o ranking mudaria muito? Cada cenário muda UMA coisa em relação ao score padrão (pesos iguais)
-e é comparado com ele por três medidas, em cada modo:
-  - Spearman entre o ranking do cenário e o padrão (1 = mesma ordem);
-  - quantos do top 20 padrão continuam no top 20;
-  - em que posição fica o 1º colocado padrão.
-
-Lê só o arquivo gold (o mesmo que o app vai ler). Não escreve nada: não faz
-parte da pipeline e não muda o score padrão.
+Uso: python -m src.sensibilidade, depois do build. Cada cenário muda uma coisa
+(pesos, renda média ou mediana) e é comparado com o padrão por Spearman, top 20
+mantido e posição do 1º colocado. Também explica o 1º de cada modo. Só lê o gold.
 """
 
 import json
@@ -19,11 +10,11 @@ from pathlib import Path
 
 import duckdb
 
-from src.checks import imprimir_tabela  # mesma tabela de texto do checks.py
+from src.checks import imprimir_tabela
 
 ROOT = Path(__file__).resolve().parents[1]
 GOLD_PARQUET = ROOT / "data" / "gold" / "municipios.parquet"
-GOLD_PESOS = ROOT / "data" / "gold" / "pesos_critic.json"  # gerado por python -m src.pesos (opcional)
+GOLD_PESOS = ROOT / "data" / "gold" / "pesos_critic.json"  # opcional (python -m src.pesos)
 
 # Pilar -> coluna de percentil no arquivo gold. 'conversao' só existe no Converter.
 PILARES = {
@@ -48,10 +39,9 @@ def montar_cenarios() -> list[tuple[str, dict[str, float], str]]:
 
 
 def expressao_score(pesos: dict[str, float], coluna_renda: str) -> str:
-    """Monta o SQL do score de um cenário: média ponderada dos percentis × 100.
+    """SQL do score de um cenário: média ponderada dos percentis × 100.
 
-    O pilar 'conversao' só entra no Converter: no Expandir, peso e percentil dele
-    valem 0 (o CASE), e a divisão usa só a soma dos pesos dos 4 pilares.
+    'conversao' só entra no Converter (no Expandir, o CASE zera peso e percentil).
     """
     colunas = {**PILARES, "renda": coluna_renda}
     termos = [
@@ -64,18 +54,15 @@ def expressao_score(pesos: dict[str, float], coluna_renda: str) -> str:
 
 
 def carregar(con: duckdb.DuckDBPyConnection) -> None:
-    """Lê o arquivo gold e acrescenta o percentil da renda mediana (só para o cenário dela)."""
+    """Lê o gold e acrescenta o percentil da renda mediana."""
     con.execute(
         f"""
         CREATE TABLE base AS
         SELECT cod_ibge, nome_municipio, uf, modo, score, posicao_no_modo,
                p_demanda, p_saturacao, p_renda, p_concorrencia, p_espaco_conversao,
-               -- valores brutos, para explicar o 1º colocado
                domicilios_urbanos, densidade, renda_pc_media, hhi, part_vivo,
                crescimento_12m, alerta_sub_declaracao, alerta_queda_12m, alerta_satelite_urbano,
                alerta_mercado_com_fibra,
-               -- Mesmo cálculo do 03_score.sql (dentro do modo, maior = melhor),
-               -- mas com a mediana da renda.
                PERCENT_RANK() OVER (PARTITION BY modo ORDER BY renda_pc_mediana) AS p_renda_mediana
         FROM read_parquet('{GOLD_PARQUET.as_posix()}')
         WHERE modo <> 'Sem dados'
@@ -84,11 +71,8 @@ def carregar(con: duckdb.DuckDBPyConnection) -> None:
 
 
 def comparar(con: duckdb.DuckDBPyConnection, expressao: str) -> list[tuple]:
-    """Compara o ranking de um cenário com o padrão (pesos iguais). Uma linha por modo."""
-    # Spearman = correlação de Pearson calculada sobre as POSIÇÕES. Com empates, a
-    # definição usa a posição média do bloco empatado: rank() dá a primeira posição
-    # do bloco; somando (tamanho do bloco − 1) / 2, chega-se à média.
-    # Ex.: 3 empatados nas posições 4, 5 e 6 recebem 4 + (3 − 1) / 2 = 5.
+    """Compara o ranking de um cenário com o padrão. Uma linha por modo."""
+    # Spearman = Pearson sobre as posições; empates recebem a posição média do bloco.
     return con.execute(
         f"""
         WITH s AS (
@@ -116,7 +100,7 @@ def comparar(con: duckdb.DuckDBPyConnection, expressao: str) -> list[tuple]:
     ).fetchall()
 
 
-# Para a explicação do 1º colocado: pilar -> (indicador, coluna, sentido, formato).
+# Explicação do 1º colocado: (pilar, indicador, coluna, sentido, formato).
 EXPLICACAO = [
     ("demanda", "domicílios urbanos", "domicilios_urbanos", "maior é melhor", "{:,.0f}"),
     ("saturacao", "densidade (acessos/100 hab.)", "densidade", "menor é melhor", "{:.1f}"),
@@ -132,13 +116,7 @@ def br(texto: str) -> str:
 
 
 def explicar_primeiro(con: duckdb.DuckDBPyConnection, modo: str) -> None:
-    """Mostra, pilar por pilar, por que o 1º colocado do modo está lá.
-
-    Para cada pilar: o valor do indicador, a mediana do modo (para comparar), o
-    percentil (0 a 1, já no sentido "1 = melhor") e quantos pontos ele soma no
-    score. Com pesos iguais, cada pilar vale 100 ÷ número de pilares: um percentil
-    de 0,9 no Expandir (4 pilares) soma 0,9 × 25 = 22,5 pontos.
-    """
+    """Mostra, pilar por pilar, valor, mediana do modo, percentil e pontos do 1º colocado."""
     pilares = [e for e in EXPLICACAO if modo == "Converter" or e[0] != "conversao"]
     pontos_por_pilar = 100 / len(pilares)
 
@@ -180,24 +158,21 @@ def main() -> None:
         print(f"[erro] arquivo gold não encontrado em {GOLD_PARQUET}. Rode antes: python -m src.build")
         raise SystemExit(1)
 
-    con = duckdb.connect()  # banco em memória: nada é gravado
+    con = duckdb.connect()  # em memória: nada é gravado
     carregar(con)
 
     resultados: dict[str, list[tuple]] = {"Expandir": [], "Converter": []}
     for nome, pesos, coluna_renda in montar_cenarios():
         for modo, spearman, mantidos, top20, pos_1o in comparar(con, expressao_score(pesos, coluna_renda)):
-            # O pilar 'conversao' não existe no Expandir: cenários sobre ele não mudam nada lá.
             if modo == "Expandir" and "conversao" in nome:
                 continue
             resultados[modo].append((nome, spearman, f"{mantidos} de {top20}", pos_1o))
 
-    # Cenário com os pesos definidos pelos dados (python -m src.pesos). Os pesos CRITIC
-    # são diferentes em cada modo, então cada modo tem a sua expressão, e de cada
-    # comparação só se aproveita a linha do próprio modo.
+    # Pesos CRITIC: diferentes em cada modo, então cada modo usa só a sua linha.
     if GOLD_PESOS.exists():
         critic = json.loads(GOLD_PESOS.read_text(encoding="utf-8"))
         for modo in ("Expandir", "Converter"):
-            pesos = {"conversao": 0.0, **critic[modo]}   # no Expandir, 'conversao' não entra
+            pesos = {"conversao": 0.0, **critic[modo]}
             for m, spearman, mantidos, top20, pos_1o in comparar(con, expressao_score(pesos, "p_renda")):
                 if m == modo:
                     resultados[modo].append(

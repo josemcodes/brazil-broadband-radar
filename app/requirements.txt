@@ -1,7 +1,5 @@
-# Só o que o app precisa para abrir (usado pelo Streamlit Community Cloud, que procura
-# este arquivo primeiro na pasta do app). A pipeline completa (DuckDB, download, malha)
-# usa o requirements.txt da raiz. Mesmas versões fixadas lá.
-streamlit==1.67.0  # interface do app
-plotly==7.2.0      # mapa coroplético (lê o GeoJSON direto, sem geopandas)
-pandas==3.1.1      # lê data/gold/municipios.parquet
-pyarrow==26.0.1    # motor que o pandas usa para ler Parquet
+# Só o app (o Streamlit Cloud usa este arquivo). Mesmas versões do requirements.txt da raiz.
+streamlit==1.67.0
+plotly==7.2.0
+pandas==3.1.1
+pyarrow==26.0.1

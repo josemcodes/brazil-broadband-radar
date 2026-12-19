@@ -1,42 +1,29 @@
-# Configuração do Streamlit para o app no ar (Streamlit Community Cloud) e local.
+# Configuração do Streamlit (app no ar e local).
 
 [client]
-# Se o app quebrar, o visitante vê só o tipo do erro; os detalhes (caminhos de
-# pastas, trechos de código, traceback) vão para o log do servidor. O padrão do
-# Streamlit 1.67 é "full", que mostraria tudo para qualquer pessoa.
-# No Streamlit Cloud o traceback apareceu mesmo assim (19/12/2026); por isso o app
-# também tem uma mensagem própria para erro inesperado (try/except no fim do
-# app/streamlit_app.py). Esta linha continua valendo para o que escapar dele.
+# Esconde do visitante os detalhes do erro (o app também tem mensagem própria,
+# porque o Streamlit Cloud mostrou o traceback mesmo assim).
 showErrorDetails = "type"
 
-# Esconde do visitante as opções de desenvolvedor ("rerun", "limpar cache",
-# "deploy"). Ficam só "Print" e "Record screen".
+# Esconde do visitante as opções de desenvolvedor.
 toolbarMode = "viewer"
 
 [theme]
-# O app abre no modo escuro para todo visitante, qualquer que seja o tema do
-# sistema operacional dele. Efeito colateral: com um tema definido aqui, o
-# Streamlit tira do menu os botões System / Light / Dark (testado na 1.67), então
-# o tema fica fixo.
-#
-# Visual: fundo quase preto, cartões um tom acima, bordas finas e um único acento
-# violeta (controles, barras de score e mapa). O mapa usa fundo escuro com uma
-# escala em 4 faixas (fraco, regular, bom e ótimo), do lavanda claro ao roxo profundo.
+# Tema escuro fixo com acento violeta (com tema definido, o menu não troca claro/escuro).
 base = "dark"
-primaryColor = "#8B5CF6"              # violeta: sliders, rádios, botões e barras de score
-backgroundColor = "#0B0B10"           # fundo da página
-secondaryBackgroundColor = "#16161F"  # caixas de seleção, campos e fundo dos controles
+primaryColor = "#8B5CF6"              # acento: controles e barras de score
+backgroundColor = "#0B0B10"
+secondaryBackgroundColor = "#16161F"
 textColor = "#E6E6EE"
-borderColor = "#262630"               # borda dos cartões (st.container(border=True)) e dos controles
+borderColor = "#262630"
 showWidgetBorder = true
 dataframeBorderColor = "#262630"
 dataframeHeaderBackgroundColor = "#121219"
-baseRadius = "0.75rem"                # cantos arredondados
-# Fonte Inter, carregada do Google Fonts; se não carregar, cai na fonte sem serifa do sistema.
+baseRadius = "0.75rem"
 font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap, sans-serif"
-headingFontWeights = [600, 600, 500, 500, 500, 500]  # títulos um pouco mais leves que o padrão (700)
+headingFontWeights = [600, 600, 500, 500, 500, 500]
 
 [theme.sidebar]
-backgroundColor = "#101017"           # barra lateral um tom abaixo dos cartões
+backgroundColor = "#101017"
 secondaryBackgroundColor = "#1A1A24"
-showSidebarBorder = true              # linha fina separando a barra lateral do conteúdo
+showSidebarBorder = true
