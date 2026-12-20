@@ -368,7 +368,7 @@ def desenhar_pagina() -> None:
     """Desenha a página inteira (menos o rodapé). Roda dentro do try/except logo abaixo."""
     if not GOLD_PARQUET.exists():
         st.error("Arquivo data/gold/municipios.parquet não encontrado. Rode antes: python -m src.build")
-        st.stop()
+        return
 
     municipios = carregar_municipios(versao_do_arquivo(GOLD_PARQUET))
     mes_ref = pd.Timestamp(municipios["mes_ref"].iloc[0])
@@ -476,7 +476,7 @@ def desenhar_pagina() -> None:
 
     if sum(pesos.values()) == 0:
         st.warning("Todos os pesos estão em 0: escolha pelo menos um pilar.")
-        st.stop()
+        return
 
     ranking = recalcular_score(municipios, modo, pesos)
     if uf != TODAS_UFS:
@@ -542,7 +542,7 @@ def desenhar_pagina() -> None:
     # UF sem município no modo (ex.: AC no Converter): para aqui.
     if ranking.empty:
         st.info(f"Nenhum município de {uf} está no modo {modo}. Troque o modo ou a UF.")
-        st.stop()
+        return
     coluna_ranking, coluna_mapa = st.columns([1.15, 1], gap="medium")
 
     with coluna_ranking.container(border=True):
@@ -771,7 +771,8 @@ def desenhar_pagina() -> None:
 
 
 # Erro inesperado: o visitante vê só o aviso; o traceback vai para o log do servidor.
-# st.stop() e o rerun não são capturados (herdam de BaseException).
+# As paradas antecipadas usam return (e não st.stop()), para o rodapé sempre aparecer.
+# O rerun do Streamlit não é capturado aqui (herda de BaseException).
 try:
     desenhar_pagina()
 except Exception:
