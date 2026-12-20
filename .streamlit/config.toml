@@ -26,4 +26,3 @@ headingFontWeights = [600, 600, 500, 500, 500, 500]
 [theme.sidebar]
 backgroundColor = "#101017"
 secondaryBackgroundColor = "#1A1A24"
-showSidebarBorder = true
