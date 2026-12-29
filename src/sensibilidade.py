@@ -25,16 +25,25 @@ PILARES = {
     "conversao": "p_espaco_conversao",
 }
 PESOS_IGUAIS = {pilar: 1.0 for pilar in PILARES}
+# Os mesmos pesos do 03_score.sql. No Converter, o padrão são os pesos iguais.
+PESOS_PADRAO = {
+    "Expandir": {"demanda": 0.25, "saturacao": 0.30, "renda": 0.30, "concorrencia": 0.15, "conversao": 0.0},
+    "Converter": PESOS_IGUAIS,
+}
 
 
-def montar_cenarios() -> list[tuple[str, dict[str, float], str]]:
-    """Lista de (nome, pesos, coluna da renda). Cada cenário muda uma coisa só."""
-    cenarios = [("padrão (pesos iguais)", PESOS_IGUAIS, "p_renda")]
-    for pilar in PILARES:
-        cenarios.append((f"peso 2x: {pilar}", {**PESOS_IGUAIS, pilar: 2.0}, "p_renda"))
-    for pilar in PILARES:
-        cenarios.append((f"sem: {pilar}", {**PESOS_IGUAIS, pilar: 0.0}, "p_renda"))
-    cenarios.append(("renda mediana em vez de média", PESOS_IGUAIS, "p_renda_mediana"))
+def montar_cenarios(modo: str) -> list[tuple[str, dict[str, float], str]]:
+    """Lista de (nome, pesos, coluna da renda) de um modo. Cada cenário muda uma coisa só."""
+    padrao = PESOS_PADRAO[modo]
+    pilares = [p for p in PILARES if modo == "Converter" or p != "conversao"]
+    cenarios = [("padrão", padrao, "p_renda")]
+    if padrao != PESOS_IGUAIS:
+        cenarios.append(("pesos iguais", PESOS_IGUAIS, "p_renda"))
+    for pilar in pilares:
+        cenarios.append((f"peso 2x: {pilar}", {**padrao, pilar: 2 * padrao[pilar]}, "p_renda"))
+    for pilar in pilares:
+        cenarios.append((f"sem: {pilar}", {**padrao, pilar: 0.0}, "p_renda"))
+    cenarios.append(("renda mediana em vez de média", padrao, "p_renda_mediana"))
     return cenarios
 
 
@@ -54,18 +63,18 @@ def expressao_score(pesos: dict[str, float], coluna_renda: str) -> str:
 
 
 def carregar(con: duckdb.DuckDBPyConnection) -> None:
-    """Lê o gold e acrescenta o percentil da renda mediana."""
+    """Lê do gold os municípios com score e acrescenta o percentil da renda mediana."""
     con.execute(
         f"""
         CREATE TABLE base AS
         SELECT cod_ibge, nome_municipio, uf, modo, score, posicao_no_modo,
                p_demanda, p_saturacao, p_renda, p_concorrencia, p_espaco_conversao,
-               domicilios_urbanos, densidade, renda_pc_media, hhi, part_vivo,
+               domicilios_urbanos, densidade_score, renda_pc_media, hhi, part_vivo,
                crescimento_12m, alerta_sub_declaracao, alerta_queda_12m, alerta_satelite_urbano,
                alerta_mercado_com_fibra,
                PERCENT_RANK() OVER (PARTITION BY modo ORDER BY renda_pc_mediana) AS p_renda_mediana
         FROM read_parquet('{GOLD_PARQUET.as_posix()}')
-        WHERE modo <> 'Sem dados'
+        WHERE score IS NOT NULL
         """
     )
 
@@ -103,7 +112,7 @@ def comparar(con: duckdb.DuckDBPyConnection, expressao: str) -> list[tuple]:
 # Explicação do 1º colocado: (pilar, indicador, coluna, sentido, formato).
 EXPLICACAO = [
     ("demanda", "domicílios urbanos", "domicilios_urbanos", "maior é melhor", "{:,.0f}"),
-    ("saturacao", "densidade (acessos/100 hab.)", "densidade", "menor é melhor", "{:.1f}"),
+    ("saturacao", "densidade (acessos/100 hab.)", "densidade_score", "menor é melhor", "{:.1f}"),
     ("renda", "renda per capita média (R$)", "renda_pc_media", "maior é melhor", "{:,.0f}"),
     ("concorrencia", "HHI (0 a 10.000)", "hhi", "menor é melhor", "{:,.0f}"),
     ("conversao", "participação da Vivo (%)", "part_vivo", "menor é melhor", "{:.1%}"),
@@ -118,7 +127,8 @@ def br(texto: str) -> str:
 def explicar_primeiro(con: duckdb.DuckDBPyConnection, modo: str) -> None:
     """Mostra, pilar por pilar, valor, mediana do modo, percentil e pontos do 1º colocado."""
     pilares = [e for e in EXPLICACAO if modo == "Converter" or e[0] != "conversao"]
-    pontos_por_pilar = 100 / len(pilares)
+    pesos = {pilar: PESOS_PADRAO[modo][pilar] for pilar, *_ in pilares}
+    soma_pesos = sum(pesos.values())
 
     primeiro = con.execute(
         "SELECT * FROM base WHERE modo = ? AND posicao_no_modo = 1 LIMIT 1", [modo]
@@ -134,13 +144,14 @@ def explicar_primeiro(con: duckdb.DuckDBPyConnection, modo: str) -> None:
             f"SELECT median({coluna}) FROM base WHERE modo = ?", [modo]
         ).fetchone()[0]
         percentil = linha[PILARES[pilar]]
+        maximo = 100 * pesos[pilar] / soma_pesos
         tabela.append((
             indicador,
             br(fmt.format(linha[coluna])),
             br(fmt.format(mediana)),
             sentido,
             br(f"{percentil:.2f}"),
-            br(f"{percentil * pontos_por_pilar:.1f} de {pontos_por_pilar:.0f}"),
+            br(f"{percentil * maximo:.1f} de {maximo:.0f}"),
         ))
     imprimir_tabela(["indicador", "valor", "mediana_do_modo", "sentido", "percentil", "pontos"], tabela)
 
@@ -162,24 +173,20 @@ def main() -> None:
     carregar(con)
 
     resultados: dict[str, list[tuple]] = {"Expandir": [], "Converter": []}
-    for nome, pesos, coluna_renda in montar_cenarios():
-        for modo, spearman, mantidos, top20, pos_1o in comparar(con, expressao_score(pesos, coluna_renda)):
-            if modo == "Expandir" and "conversao" in nome:
-                continue
-            resultados[modo].append((nome, spearman, f"{mantidos} de {top20}", pos_1o))
-
-    # Pesos CRITIC: diferentes em cada modo, então cada modo usa só a sua linha.
-    if GOLD_PESOS.exists():
-        critic = json.loads(GOLD_PESOS.read_text(encoding="utf-8"))
-        for modo in ("Expandir", "Converter"):
-            pesos = {"conversao": 0.0, **critic[modo]}
-            for m, spearman, mantidos, top20, pos_1o in comparar(con, expressao_score(pesos, "p_renda")):
+    critic = json.loads(GOLD_PESOS.read_text(encoding="utf-8")) if GOLD_PESOS.exists() else {}
+    # Os pesos são diferentes em cada modo, então cada modo usa só a sua linha da comparação.
+    for modo, linhas in resultados.items():
+        cenarios = montar_cenarios(modo)
+        if modo in critic:
+            cenarios.append(("pesos CRITIC (dados)", {"conversao": 0.0, **critic[modo]}, "p_renda"))
+        for nome, pesos, coluna_renda in cenarios:
+            for m, spearman, mantidos, top20, pos_1o in comparar(con, expressao_score(pesos, coluna_renda)):
                 if m == modo:
-                    resultados[modo].append(
-                        ("pesos CRITIC (dados)", spearman, f"{mantidos} de {top20}", pos_1o)
-                    )
+                    linhas.append((nome, spearman, f"{mantidos} de {top20}", pos_1o))
 
-    print("== Análise de sensibilidade: cada cenário comparado com o score padrão (pesos iguais) ==")
+    print("== Análise de sensibilidade: cada cenário comparado com o score padrão ==")
+    print("   padrão do Expandir: demanda 25%, saturação 30%, renda 30%, concorrência 15%;")
+    print("   padrão do Converter: 20% em cada pilar")
     print("   spearman: 1 = mesma ordem; top20: quantos do top 20 padrão continuam;")
     print("   pos_do_1o: posição do 1º colocado padrão no cenário")
     for modo in ("Expandir", "Converter"):
