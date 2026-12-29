@@ -118,7 +118,7 @@ Os alertas marcam, não excluem, menos a sub-declaração no Expandir; os cortes
 - Participações de mercado entre 0 e 1 e somando ~1 por município
 - Densidades plausíveis (sem negativos; investigar valores extremos)
 - Score igual à média ponderada com os pesos de cada modo, sub-declaração do Expandir fora do ranking e `densidade_score` seguindo a regra
-- São 42 no total; a lista com o porquê está em `docs/notas_dados.md`, seção 10
+- São 44 no total; a lista com o porquê está em `docs/notas_dados.md`, seção 10
 
 ## Escopo
 
