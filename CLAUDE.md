@@ -77,6 +77,8 @@ Se um link mudar, procure o arquivo atual na página de dados abertos da fonte e
 - Acesso ≠ cobertura: os dados mostram contratos, não onde a rede chega.
 - Boa Esperança do Norte/MT (5101837, criado em 2025) está na população 2026 e na Anatel 2026 (5.571 municípios nas duas, 100% de cruzamento), mas **não existe no Censo 2022 nem na Anatel 2025**: fica sem domicílios, renda e crescimento.
 - O último mês publicado pela Anatel costuma estar **incompleto** (provedores pequenos enviam com atraso), e meses isolados têm picos e vales de envio. Os acessos são a **mediana de 3 meses** por provedor e município, em torno do mês de referência registrado em `docs/notas_dados.md` (janela jul–set/2026, centro agosto; mês não enviado = 0), não automaticamente o último mês disponível.
+- A Anatel **revisa a base** depois de publicar. Versão em uso: 30/11/2026 (hash na seção 2 das notas). Antes de trocar de versão, fazer um checkup como o da seção 7.
+- Alguns provedores **declaram na cidade errada** ou param de declarar. Quando a queda em 12 meses é menor que 30%, nenhum alerta pega (ex.: Pitanga/PR).
 - O município é uma média: sede urbana e área rural se misturam.
 
 | Pilar | Indicador | Cálculo |

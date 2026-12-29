@@ -12,15 +12,15 @@ MVP completo e no ar. O score usa os pesos e o tratamento de dado suspeito adota
 | | Expandir | Converter |
 |---|---|---|
 | Quem entra | Vivo com menos de 100 acessos de fibra | Vivo com 100 ou mais acessos de fibra |
-| Municípios | 5.114, dos quais 4.984 no ranking | 456, todos no ranking |
+| Municípios | 5.114, dos quais 4.998 no ranking | 456, todos no ranking |
 | Pesos | demanda 25%, saturação 30%, renda 30%, concorrência 15% | 20% em cada um dos 5 pilares |
-| Possível sub-declaração | fora do ranking (130 municípios) | nenhum caso |
-| Queda de mais de 30% em 12 meses | alerta (253), e a nota usa a maior densidade entre hoje e 12 meses antes | só alerta (3) |
-| 1º colocado | Chapadão do Sul/MS (89,8) | Anápolis/GO (80,4) |
+| Possível sub-declaração | fora do ranking (116 municípios) | nenhum caso |
+| Queda de mais de 30% em 12 meses | alerta (216), e a nota usa a maior densidade entre hoje e 12 meses antes | só alerta (3) |
+| 1º colocado | Chapadão do Sul/MS (90,0) | Anápolis/GO (80,4) |
 
 Um município fica sem score (Boa Esperança do Norte/MT, sem Censo 2022). Total: 5.571.
 
-- **Dados:** mediana de jul a set/2026 da Anatel, na versão baixada em novembro de 2026; Censo 2022; população 2026.
+- **Dados:** mediana de jul a set/2026 da Anatel, na versão de 30/11/2026 (seção 2); Censo 2022; população 2026. A base passou por um checkup antes do uso (seção 7).
 - **Checagens:** 42, todas passando.
 - **Onde está cada assunto:** decisões na seção 1, origem de cada indicador na 9, resultados e sensibilidade na 12, app e mapa na 13, pesos CRITIC na 14, o porquê dos pesos do Expandir na 15, histórico na 16.
 
@@ -30,7 +30,7 @@ Um município fica sem score (Boa Esperança do Norte/MT, sem Censo 2022). Total
 
 | Decisão | Motivo | Data |
 |---|---|---|
-| **Mês de referência = agosto de 2026** | Setembro está incompleto: 897 CNPJs com acessos em agosto não enviaram setembro (1.112.577 acessos), contra 632 CNPJs (486.463) que sumiram de julho para agosto. No mesmo período os grandes cresceram (Vivo +63.385, Starlink +57.213, Claro +27.295). Usar setembro deprimiria a densidade e inflaria a participação dos grandes, inclusive da Vivo. | 28/11/2026 |
+| **Mês de referência = agosto de 2026** | Setembro está incompleto: 897 CNPJs com acessos em agosto não enviaram setembro (1.112.577 acessos), contra 632 CNPJs (486.463) que sumiram de julho para agosto. No mesmo período os grandes cresceram (Vivo +63.385, Starlink +57.213, Claro +27.295). Usar setembro deprimiria a densidade e inflaria a participação dos grandes, inclusive da Vivo. *Na versão de 30/11/2026 setembro melhorou, mas ainda faltam 617 CNPJs (795.421 acessos), e outubro, o mês novo, está ainda mais incompleto: faltam 1.178 (2.464.804). A janela continua a mesma.* | 28/11/2026 |
 | **Crescimento em 12 meses = agosto/2026 vs agosto/2025** | Consequência da decisão anterior. Agosto/2025 está completo (seção 4). *Atualizada pela decisão da mediana de 3 meses (abaixo): jul–set/2026 vs jul–set/2025.* | 28/11/2026 |
 | **Formato `_Colunas` + `UNPIVOT`** | Mesmo conteúdo do formato longo, ~7× menor em disco. | 27/11/2026 |
 | **Fibra = `Meio de Acesso = 'Fibra'`** | `Meio de Acesso` é o meio físico; `Tecnologia = FTTH` aparece até com Rádio e Cabo Coaxial (seção 7). Em 2020 a Anatel passou a separar meio de acesso e tecnologia na coleta. | 28/11/2026 |
@@ -40,18 +40,19 @@ Um município fica sem score (Boa Esperança do Norte/MT, sem Censo 2022). Total
 | **HHI: concorrente = grupo econômico, ou o CNPJ quando o grupo é `OUTROS`** | Contando `OUTROS` como um só, o HHI mediano (ago/2026, INTERNET) seria 9.214, e 5.496 dos 5.571 municípios passariam de 2.500: quase todo município pareceria um monopólio. Separando os CNPJs de `OUTROS`: mediana 4.165, 4.808 acima de 2.500. Ex.: Fernando Falcão/MA, com 99,7% dos acessos em `OUTROS` (Starlink 53,3%, Ziel 37,8%, ...): HHI 9.946 por grupo, 4.308 com CNPJ. | 28/11/2026 |
 | **Renda no score = média (`renda_pc_media`)**; a mediana só entra na análise de sensibilidade | As duas ordenam os municípios quase igual (correlação 0,961), mas a mediana tem 1.149 valores distintos contra 5.468 da média: muitos empates, que achatam o percentil. Custo aceito: a média é puxada pelas famílias mais ricas. *Efeito medido hoje: trocar pela mediana quase não muda a ordem geral, mas troca 6 dos 20 primeiros do Expandir (seção 12).* | 28/11/2026 |
 | **Crescimento: ligação pela data (`mes_comp = mes_ref − 12 meses`), sem `LAG`** | O `LAG` conta linhas, não meses, e erraria em municípios com meses faltando. O valor bruto fica na tabela, junto com a base (`acessos_12m_antes`); não é pilar do score. *Desde 29/12/2026, a queda de mais de 30% decide qual densidade entra na nota do Expandir (seção 15).* | 28/11/2026 |
-| **Domicílios sem banda larga = domicílios (Censo 2022) − acessos de Pessoa Física, mínimo 0** | Acessos de empresa não estão num domicílio; Pessoa Física é 90,1% dos acessos INTERNET em ago/2026. Aproximação: anos diferentes (2022 vs 2026) e domicílios com mais de um contrato. Em agosto puro, 376 municípios ficavam no piso de 0; com a mediana de 3 meses, 360 (ex.: Itajubá/MG, 35.994 acessos PF para 33.627 domicílios). | 28/11/2026 |
+| **Domicílios sem banda larga = domicílios (Censo 2022) − acessos de Pessoa Física, mínimo 0** | Acessos de empresa não estão num domicílio; Pessoa Física é 90,1% dos acessos INTERNET em ago/2026. Aproximação: anos diferentes (2022 vs 2026) e domicílios com mais de um contrato. Em agosto puro, 376 municípios ficavam no piso de 0; com a mediana de 3 meses, 367 (ex.: Itajubá/MG, 35.994 acessos PF para 33.627 domicílios). | 28/11/2026 |
 | **Município sem acessos declarados = 0 acessos, não NULL** | Pelo glossário, município ausente significa que nenhuma empresa declarou acessos. Também evita que um mês de referência errado zere os indicadores em silêncio (testado com `2026-08-15`: acessos 0 e domicílios sem banda larga = todos os domicílios). | 28/11/2026 |
 | **Boa Esperança do Norte/MT: campos do Censo e crescimento ficam NULL** | O município não existe no Censo 2022 nem na Anatel 2025; nada é estimado. | 28/11/2026 |
 | **População judicial: usar a estimativa do IBGE; `pop_judicial` só marca** | A planilha traz a estimativa do IBGE na coluna de população (seção 6). | 28/11/2026 |
 | ~~**Picos de um mês só em agosto/2026: não tratados no MVP**~~ | *Substituída pela mediana de 3 meses (abaixo).* Efeito que motivou a troca: São Miguel das Missões/RS tinha a maior densidade do Brasil (154,0) por causa de um pico (alerta 1). | 28/11/2026 |
 | **Datas da análise na tabela `parametros`** | `mes_ref` é digitado uma vez só e `mes_comp` é calculado a partir dele; o 02 e o 03 leem daí. Com a mediana, `mes_ref` é o **centro** da janela de 3 meses. | 28/11/2026 |
-| **Acessos = mediana de 3 meses por combinação de provedor e município, mês não enviado = 0** (janela jul–set/2026; comparação jul–set/2025; tabela `acessos_mediana`) | Na conferência do top 20, 4 dos 20 primeiros do Expandir eram **vales** de agosto (provedor que não enviou o mês: Tupi Paulista 3.418 / 1.142 / 3.806), e o score premia densidade baixa. Medido: 66 municípios com vale e 56 com pico em agosto; a mediana corrige 62 e 51; o total do Brasil quase não muda (57.783.589 em agosto contra 57.755.940). O "mês ausente = 0" é necessário: sem ele, um CNPJ que só aparece em agosto passa intacto (Marco/CE, 21.519 → 6.259 com a regra). Também explicou Tarrafas/CE (8.422 → 1.143). **Limites:** setembro/2026 incompleto faz a mediana virar "o menor de julho e agosto" para quem não enviou setembro (193.474 acessos descontados em 2026 contra 69.932 em 2025; no top 20, só Paraíso do Tocantins/TO com mais de 10%); acessos que mudam de fatia na janela podem tirar a soma da faixa mensal (519 municípios, 12 por mais de 5%, nenhum no top 20); quedas que duram a janela inteira passam (por isso o alerta de queda). | 28/11/2026 |
+| **Acessos = mediana de 3 meses por combinação de provedor e município, mês não enviado = 0** (janela jul–set/2026; comparação jul–set/2025; tabela `acessos_mediana`) | Na conferência do top 20, 4 dos 20 primeiros do Expandir eram **vales** de agosto (provedor que não enviou o mês: Tupi Paulista 3.418 / 1.142 / 3.806), e o score premia densidade baixa. Medido: 66 municípios com vale e 56 com pico em agosto; a mediana corrige 62 e 51; o total do Brasil quase não muda (57.783.589 em agosto contra 57.755.940). O "mês ausente = 0" é necessário: sem ele, um CNPJ que só aparece em agosto passa intacto (Marco/CE, 21.519 → 6.259 com a regra). Também explicou Tarrafas/CE (8.422 → 1.143). **Limites:** setembro/2026 incompleto faz a mediana virar "o menor de julho e agosto" para quem não enviou setembro (193.474 acessos descontados em 2026 contra 69.932 em 2025; no top 20, só Paraíso do Tocantins/TO com mais de 10%; na versão de 30/11/2026, o desconto de 2026 caiu para 136.308); acessos que mudam de fatia na janela podem tirar a soma da faixa mensal (519 municípios, 12 por mais de 5%, nenhum no top 20); quedas que duram a janela inteira passam (por isso o alerta de queda). | 28/11/2026 |
 | **Converter = município com >= 100 acessos de fibra da Vivo; Expandir = os outros** | Fora das cidades com fibra, a Vivo aparece quase só com cabo metálico (ADSL legado): nos municípios com 1 a 99 acessos da Vivo, 16.827 dos ~16.880 eram cabo metálico (ago/2026). 1.071 municípios tinham só de 1 a 9 acessos da Vivo; usar "qualquer acesso" poria esses municípios no Converter como "as melhores oportunidades". Fibra da Vivo em 465 municípios; 456 com >= 100 (corte natural). | 28/11/2026 |
 | **Pesos do Expandir: 25% demanda, 30% saturação, 30% renda, 15% concorrência** (antes, 25% em cada) | Peso igual não dá influência igual: com 25% em cada pilar, a concorrência decidia 40% da nota e a saturação, 7%. Conferido com 2.759 entradas reais de provedores. Detalhes na seção 15. | 29/12/2026 |
 | **Converter continua com 20% por pilar** | A mesma conta sugeriu 20/24/24/12/20, mas o ganho ficou dentro da margem de erro (seção 15). | 29/12/2026 |
-| **Possível sub-declaração sai do ranking do Expandir** (densidade < 1, ou < 10% da mediana do estado) | Densidade baixa por falta de declaração viraria ponto de saturação. São 130 municípios. Antes, a regra era só densidade < 1 e só marcava. | 29/12/2026 |
+| **Possível sub-declaração sai do ranking do Expandir** (densidade < 1, ou < 10% da mediana do estado) | Densidade baixa por falta de declaração viraria ponto de saturação. São 116 municípios (130 na base de novembro). Antes, a regra era só densidade < 1 e só marcava. | 29/12/2026 |
 | **Queda de mais de 30% em 12 meses: a nota do Expandir usa a maior densidade entre hoje e 12 meses antes** (`densidade_score`) | Um provedor que para de declarar derruba a densidade e faria o município subir. São Luís de Montes Belos/GO era o 1º, em parte por isso. | 29/12/2026 |
+| **Base da Anatel atualizada para a versão de 30/11/2026** | O arquivo de novembro não existe mais na Anatel, e quem baixasse a base não chegaria aos números do projeto. O José aprovou com uma condição: um checkup completo antes. Nenhum critério de bloqueio foi atingido (seção 7). Pesos, cortes e janela não mudaram. | 29/12/2026 |
 
 As decisões sobre fibra, tipo de produto e `TELEFONICA GLOBAL SOLUTIONS` são **decisões nossas, pela evidência dos dados**: o glossário da Anatel (2019) não define essas colunas e o dicionário de dados atual não foi encontrado (seção 8). Documentar assim no README.
 
@@ -62,19 +63,19 @@ As decisões sobre fibra, tipo de produto e `TELEFONICA GLOBAL SOLUTIONS` são *
   - *redundância:* `densidade` e `domicilios_sem_bl` medem quase a mesma coisa (falta de penetração), um peso dobrado que ninguém decidiu;
   - *piso em 0:* os municípios no piso de `domicilios_sem_bl` empatariam no menor percentil. Com o indicador fora do score, o empate deixa de importar.
 - **`domicilios_sem_bl` sai do score e vai para a ficha** ("casas a conquistar").
-- **Os indicadores não se repetem.** Correlação de Spearman entre os municípios com score: em cada modo, a maior é entre densidade e renda (0,60 nos dois): cidades mais ricas são mais conectadas. Como no score os dois puxam em sentidos opostos (renda alta é bom, densidade alta é ruim), isso é uma tensão real entre pilares, não redundância. As outras ficam entre −0,29 e 0,18. No Converter, espaço de conversão × concorrência: 0,06 (a participação da Vivo não pesa duas vezes).
-- **Renda média no score**, com uma proteção: a análise de sensibilidade compara o ranking com a média e com a mediana. A ordem geral quase não muda (Spearman de 0,990 no Expandir e 0,983 no Converter), mas o topo muda: ficam 14 dos 20 primeiros do Expandir e 15 dos 22 do Converter. A média continua pelo motivo da tabela acima (a mediana tem muitos empates).
-- **Sub-declaração (alertas 9 e 11): fora do ranking do Expandir** desde 29/12/2026 (antes, só marcava). Densidade menor que 1, ou menor que 10% da mediana do estado: 130 municípios. Parte é real (renda, rede), parte deve ser provedor que não declara à Anatel, e os dados não separam as duas. A densidade é menor no Nordeste (mediana de 11,7, contra 23,3 no resto do país), e por isso o corte compara cada município com o seu estado. Referência independente para a V2: tabela 9936 do Censo (domicílios com Internet).
+- **Os indicadores não se repetem.** Correlação de Spearman entre os municípios com score: em cada modo, a maior é entre densidade e renda (0,60 nos dois): cidades mais ricas são mais conectadas. Como no score os dois puxam em sentidos opostos (renda alta é bom, densidade alta é ruim), isso é uma tensão real entre pilares, não redundância. As outras ficam entre −0,29 e 0,19. No Converter, espaço de conversão × concorrência: 0,06 (a participação da Vivo não pesa duas vezes).
+- **Renda média no score**, com uma proteção: a análise de sensibilidade compara o ranking com a média e com a mediana. A ordem geral quase não muda (Spearman de 0,990 no Expandir e 0,983 no Converter), mas o topo muda: ficam 14 dos 20 primeiros do Expandir e 15 dos 21 do Converter. A média continua pelo motivo da tabela acima (a mediana tem muitos empates).
+- **Sub-declaração (alertas 9 e 11): fora do ranking do Expandir** desde 29/12/2026 (antes, só marcava). Densidade menor que 1, ou menor que 10% da mediana do estado: 116 municípios. Parte é real (renda, rede), parte deve ser provedor que não declara à Anatel, e os dados não separam as duas. A densidade é menor no Nordeste (mediana de 11,9, contra 23,5 no resto do país), e por isso o corte compara cada município com o seu estado. Referência independente para a V2: tabela 9936 do Censo (domicílios com Internet).
 - **Cidades de praia: hipótese descartada como fator** (alerta 10).
-- **Percentil calculado dentro de cada modo** (`PARTITION BY modo`): a mediana de domicílios urbanos é 38.084 no Converter e 2.207 no Expandir (só os que estão no ranking); misturar os dois distorceria a nota. Por isso o score de um modo não é comparável com o do outro.
+- **Percentil calculado dentro de cada modo** (`PARTITION BY modo`): a mediana de domicílios urbanos é 38.084 no Converter e 2.205 no Expandir (só os que estão no ranking); misturar os dois distorceria a nota. Por isso o score de um modo não é comparável com o do outro.
 - **Concorrência: HHI menor = melhor nos dois modos.** A presença da Vivo pesa de formas opostas nos dois modos (ausência no Expandir, presença com participação baixa no Converter), mas não houve bom motivo para inverter o HHI: mercado pulverizado é mais fácil tanto para entrar quanto para ganhar clientes.
 - **Score = média ponderada dos percentis × 100.** Expandir: demanda 25%, saturação 30%, renda 30% e concorrência 15%, desde 29/12/2026 (seção 15). Converter: 20% por pilar, com o espaço de conversão = participação da Vivo menor é melhor. O app recalcula com outros pesos a partir dos percentis.
 - **Município sem algum indicador fica 'Sem dados' e sem score** (só Boa Esperança do Norte).
 - **Quatro alertas** (cortes na CTE `regras` do `03_score.sql`). Marcam, não excluem, menos a sub-declaração no Expandir. Os cortes foram escolhidos pela distribuição, não vêm de fonte oficial.
-  - *Sub-declaração:* densidade < 1 ou, no Expandir, < 10% da mediana do estado. 130 municípios.
-  - *Queda forte:* crescimento em 12 meses < −30%. 256 municípios.
+  - *Sub-declaração:* densidade < 1 ou, no Expandir, < 10% da mediana do estado. 116 municípios.
+  - *Queda forte:* crescimento em 12 meses < −30%. 219 municípios.
   - *Satélite urbano:* satélite >= 20% dos acessos e rural < 30% dos domicílios. 234 municípios. É **oportunidade** (demanda reprimida), não algo a evitar: no rural, o satélite é natural; no urbano, sugere falta de rede fixa.
-  - *Mercado já com fibra* (só no Expandir, desde 19/12/2026): fibra >= 80% dos acessos e contratos de pessoa física >= 80% dos domicílios. 730 municípios.
+  - *Mercado já com fibra* (só no Expandir, desde 19/12/2026): fibra >= 80% dos acessos e contratos de pessoa física >= 80% dos domicílios. 737 municípios.
 
 A tabela de indicadores do CLAUDE.md segue estas decisões.
 
@@ -86,21 +87,29 @@ Todos gerados por `python -m src.download` (baixa e extrai; idempotente).
 
 | Arquivo | Origem | Tamanho (bytes) | Uso |
 |---|---|---|---|
-| `acessos_banda_larga_fixa.zip` | Anatel, dados abertos | 1.074.819.318 | Fonte dos CSVs abaixo (27 arquivos, ~8,9 GB descompactados) |
+| `acessos_banda_larga_fixa.zip` | Anatel, dados abertos | 1.087.144.449 | Fonte dos CSVs abaixo (27 arquivos, ~8,9 GB descompactados) |
 | `anatel/Acessos_Banda_Larga_Fixa_2025_Colunas.csv` | extraído do ZIP | 157.645.104 | Crescimento em 12 meses |
-| `anatel/Acessos_Banda_Larga_Fixa_2026_Colunas.csv` | extraído do ZIP | 147.608.246 | Mês de referência |
-| `anatel/Acessos_Banda_Larga_Fixa_Total.csv` | extraído do ZIP | 3.549 | Total Brasil por mês: validar somas |
+| `anatel/Acessos_Banda_Larga_Fixa_2026_Colunas.csv` | extraído do ZIP | 154.723.800 | Mês de referência |
+| `anatel/Acessos_Banda_Larga_Fixa_Total.csv` | extraído do ZIP | 3.567 | Total Brasil por mês: validar somas |
 | `anatel/Densidades.pdf` | extraído do ZIP | 139.962 | Metadados da densidade da Anatel (seção 8) |
 | `Glossario.pdf` | Anatel | 40.359 | Glossário de 2019 (seção 8) |
 | `POP2026_20261029.xlsx` | IBGE, FTP | 291.627 | População 2026: denominador da densidade |
-| `censo2022_t9922_domicilios_situacao.json` | SIDRA, tabela 9922 | 11.130.655 | Domicílios e moradores por situação (Total/Urbana/Rural) |
-| `censo2022_t10295_renda_per_capita.json` | SIDRA, tabela 10295 | 6.964.561 | Renda domiciliar per capita média e mediana |
+| `censo2022_t9922_domicilios_situacao.json` | SIDRA, tabela 9922 | 11.130.673 | Domicílios e moradores por situação (Total/Urbana/Rural) |
+| `censo2022_t10295_renda_per_capita.json` | SIDRA, tabela 10295 | 6.964.567 | Renda domiciliar per capita média e mediana |
+
+**Versão em uso.** O ZIP da Anatel foi publicado em 02/12/2026, e os arquivos de 2026 dentro dele são de 30/11/2026. SHA-256:
+
+- ZIP: `90673aaefd9734fc87172f4cc553b67993ee6fd06d246267640e3140477ded73`
+- CSV de 2026: `9b4fa86c68a73a3636e8204113efe2659649d4a154cfa13867e1862e774fa2f7`
+- CSV de 2025: `3f44bdc612a241641d901dabfa7ba5cb05e941fd6487577a11177900dedb8e91` (julho de 2026, igual ao da versão anterior)
+
+Para saber se o arquivo baixado é o mesmo, compare com `sha256sum` (Linux) ou `Get-FileHash` (Windows). Até 29/12/2026, o projeto usava a versão baixada em novembro. Os JSON do IBGE mudaram poucos bytes, mas os valores de população, domicílios e renda são idênticos nos 5.571 municípios.
 
 ---
 
 ## 3. Anatel: formato e perfil de 2026 (`_2026_Colunas.csv`)
 
-**956.898 linhas, 22 colunas** (13 descritivas + 9 de mês). UTF-8 com BOM, separador `;`, fim de linha `\r\n`, cabeçalho na 1ª linha.
+Medido na versão de 30/11/2026. **992.287 linhas, 23 colunas** (13 descritivas + 10 de mês). UTF-8 com BOM, separador `;`, fim de linha `\r\n`, cabeçalho na 1ª linha.
 
 **Leitura no DuckDB** (`read_csv` com auto-detecção):
 
@@ -111,37 +120,38 @@ Todos gerados por `python -m src.download` (baixa e extrai; idempotente).
 - **Corrigir:** `Código IBGE Município` vem como `BIGINT` → declarar `VARCHAR` (mesmo tipo das bases do IBGE).
 - Colunas de mês vêm como `BIGINT` (certo). Ausência de envio aparece como **NULL**, nunca como zero; não há negativos.
 
-**Colunas**, na ordem do cabeçalho: `CNPJ`, `Velocidade`, `Município`, `UF`, `Faixa de Velocidade`, `Tecnologia`, `Empresa`, `Porte da Prestadora`, `Tipo de Pessoa`, `Tipo de Produto`, `Código IBGE Município`, `Grupo Econômico`, `Meio de Acesso`, `2026-01` … `2026-09`.
+**Colunas**, na ordem do cabeçalho: `CNPJ`, `Velocidade`, `Município`, `UF`, `Faixa de Velocidade`, `Tecnologia`, `Empresa`, `Porte da Prestadora`, `Tipo de Pessoa`, `Tipo de Produto`, `Código IBGE Município`, `Grupo Econômico`, `Meio de Acesso`, `2026-01` … `2026-10`.
 
 **Valores distintos** (linhas / acessos em setembro de 2026):
 
 | Coluna | Valores |
 |---|---|
-| `Tipo de Pessoa` | Pessoa Física 428.857 / 51.668.526 (88,7%); Pessoa Jurídica 528.041 / 6.575.396 |
-| `Tipo de Produto` | INTERNET 828.769 / 57.311.669; LINHA_DEDICADA 104.257 / 459.916; M2M 5.707 / 391.679; OUTROS 18.165 / 80.658 |
-| `Meio de Acesso` | Fibra 47.276.732; Cabo Coaxial 7.405.490; Rádio 1.856.850; Satélite 1.156.926; Cabo Metálico 547.924 |
-| `Porte da Prestadora` | Pequeno Porte 780.167 / 34.312.077; Grande Porte 176.533 / 23.931.845; nulo 198 |
-| `Faixa de Velocidade` | `> 34Mbps` 55.484.839 (95,3%); `2Mbps a 12Mbps` 1.087.162; `12Mbps a 34Mbps` 995.167; `512kbps a 2Mbps` 578.770; `0Kbps a 512Kbps` 97.984 (atenção: `kbps` minúsculo em uma faixa, `Kbps` em outra) |
-| `Tecnologia` | 31 valores. Maiores: FTTH 45.133.748; HFC 7.313.586; ETHERNET 2.369.345; VSAT 1.150.462; Wi-Fi 884.221; FWA 659.351; FTTB 353.113 |
+| `Tipo de Pessoa` | Pessoa Física 445.146 / 52.126.623 (88,7%); Pessoa Jurídica 547.141 / 6.657.274 |
+| `Tipo de Produto` | INTERNET 857.492 / 57.844.553; LINHA_DEDICADA 105.815 / 461.987; M2M 5.733 / 396.265; OUTROS 23.247 / 81.092 |
+| `Meio de Acesso` | Fibra 47.749.385; Cabo Coaxial 7.415.831; Rádio 1.896.126; Satélite 1.170.531; Cabo Metálico 552.024 |
+| `Porte da Prestadora` | Pequeno Porte 809.488 / 34.852.052; Grande Porte 182.601 / 23.931.845; nulo 198 |
+| `Faixa de Velocidade` | `> 34Mbps` 55.940.212 (95,2%); `2Mbps a 12Mbps` 1.123.358; `12Mbps a 34Mbps` 1.035.845; `512kbps a 2Mbps` 586.417; `0Kbps a 512Kbps` 98.065 (atenção: `kbps` minúsculo em uma faixa, `Kbps` em outra) |
+| `Tecnologia` | 31 valores. Maiores: FTTH 45.523.980; HFC 7.322.293; ETHERNET 2.464.057; VSAT 1.163.779; Wi-Fi 909.369; FWA 660.073; FTTB 353.253 |
 
 `Velocidade` está em **Mbps** (os mínimos e máximos de cada `Faixa de Velocidade` batem com essa unidade).
 
 **Somas mensais vs. arquivo Total** (antes de qualquer filtro: o Total inclui todos os tipos de produto):
 
-| Mês | Soma no `_Colunas` | Arquivo Total | Diferença |
-|---|---|---|---|
-| jan | 55.819.989 | 55.845.849 | −25.860 |
-| fev | 56.429.992 | 56.456.202 | −26.210 |
-| mar | 56.955.213 | 56.981.463 | −26.250 |
-| abr | 57.390.270 | 57.390.270 | 0 |
-| mai | 57.994.516 | 57.994.516 | 0 |
-| jun | 58.431.609 | 58.431.609 | 0 |
-| jul | 58.606.972 | 58.606.972 | 0 |
-| **ago** | **58.701.490** | **58.701.490** | **0** |
-| set | 58.243.922 | 58.243.922 | 0 |
+| Mês | Soma no `_Colunas` | Arquivo Total | Diferença | Mudou em relação a novembro |
+|---|---|---|---|---|
+| jan | 55.819.989 | 55.845.849 | −25.860 | não |
+| fev | 56.429.992 | 56.456.202 | −26.210 | não |
+| mar | 56.955.213 | 56.981.463 | −26.250 | não |
+| abr | 57.390.270 | 57.390.270 | 0 | não |
+| mai | 57.994.516 | 57.994.516 | 0 | não |
+| jun | 58.491.663 | 58.491.663 | 0 | +60.054 |
+| jul | 58.806.455 | 58.806.455 | 0 | +199.483 |
+| **ago** | **58.935.827** | **58.935.827** | **0** | +234.337 |
+| set | 58.783.897 | 58.783.897 | 0 | +539.975 |
+| out | 57.120.817 | 57.120.817 | 0 | mês novo |
 
 - Jan–mar ficam ~26 mil abaixo (0,05%): provavelmente revisão posterior (o glossário avisa que os dados podem ser corrigidos). O `checks.py` deve tolerar essa diferença.
-- CNPJs com acessos > 0 por mês: jun 10.962; jul 10.850; ago 10.610; set 10.054.
+- CNPJs com acessos > 0 por mês: jun 11.010; jul 11.049; ago 10.925; set 10.653; out 9.782.
 
 ---
 
@@ -150,17 +160,17 @@ Todos gerados por `python -m src.download` (baixa e extrai; idempotente).
 | Item | 2025 | 2026 |
 |---|---|---|
 | Formato, 13 colunas descritivas (nomes e ordem), tipos detectados | iguais | iguais |
-| Colunas de mês | `2025-01` … `2025-12` | `2026-01` … `2026-09` |
-| Linhas | 990.497 | 956.898 |
-| Municípios | **5.570** (sem 5101837) | 5.571 |
-| Somas iguais às do Total | 12 de 12 meses | abr–set |
+| Colunas de mês | `2025-01` … `2025-12` | `2026-01` … `2026-10` |
+| Linhas | 990.497 | 992.287 |
+| Municípios | **5.570** (sem 5101837) | 5.571 (e 2 códigos inválidos em outubro, seção 7) |
+| Somas iguais às do Total | 12 de 12 meses | abr–out |
 | Linhas sem Empresa/Grupo/Porte | 0 | 198 |
 | Códigos com mais de uma grafia de nome | 0 | 24 |
 
 - O mesmo `read_csv` (com `decimal_separator=','` e os tipos da seção 3) funciona nos dois anos: dá para juntar 2025 e 2026 numa só tabela longa.
 - **Agosto/2025 está completo:** é o mês de 2025 com mais CNPJs enviando (9.807) e a menor perda de acessos do ano. Soma: **54.790.127** (bate com o Total).
-- **Crescimento Brasil ago/2025 → ago/2026:** 54.790.127 → 58.701.490 = **+7,14%**.
-- **Vivo:** 7.805.507 (14,25%) → 8.543.692 (14,55%) = +9,46%; os mesmos 2 CNPJs; presente em 1.856 → 2.164 municípios.
+- **Crescimento Brasil ago/2025 → ago/2026:** 54.790.127 → 58.935.827 = **+7,57%**.
+- **Vivo:** 7.805.507 (14,25%) → 8.543.692 (14,50%) = +9,46%; os mesmos 2 CNPJs; presente em 1.856 → 2.164 municípios.
 - **Novembro/2025 teve queda do mesmo tipo de setembro/2026** (780 CNPJs sem envio, −0,73%; 305 voltaram em dezembro): o atraso de envio é um padrão recorrente.
 
 ---
@@ -168,12 +178,12 @@ Todos gerados por `python -m src.download` (baixa e extrai; idempotente).
 ## 5. Como as coisas aparecem no dado (Anatel)
 
 - **Municípios:** 5.571 códigos em 2026, todos com 7 dígitos e sem nulos, iguais aos 5.571 da população 2026 do IBGE. Boa Esperança do Norte/MT (5101837) aparece em 2026 a partir de abril; **não existe em 2025 nem no Censo 2022**.
-- **Grupo Telefônica (Vivo):** só a grafia `TELEFONICA`, com `Empresa = VIVO` em 2 CNPJs: 02558157000162 e 03199519000139. Setembro/2026: 8.607.073 (14,78%).
-- **"OUTROS":** 23.595.743 acessos em setembro/2026 (40,5%), **12.388 CNPJs** e 11.572 nomes. Cada CNPJ tem um único nome: **o CNPJ é a chave confiável**. A **Starlink** está em `OUTROS` (CNPJ 40154884000153, 994.020 acessos em set/2026): tratar "OUTROS" como um concorrente único distorceria o HHI.
-- **O grupo econômico vale por linha e por mês, não por CNPJ:** 8 CNPJs trocam de grupo dentro de 2025 (ex.: ZAAZ passa de OUTROS a SKY em ago/2025; SKY vira `SKY/ZAAZ` em 2026; a Sempre é absorvida pela BRASIL TECPAR). Depois do `UNPIVOT`, usar o grupo da própria linha; nunca uma tabela fixa CNPJ → grupo.
+- **Grupo Telefônica (Vivo):** só a grafia `TELEFONICA`, com `Empresa = VIVO` em 2 CNPJs: 02558157000162 e 03199519000139. Setembro/2026: 8.607.073 (14,64%).
+- **"OUTROS":** 24.112.697 acessos em setembro/2026 (41,0%), **12.539 CNPJs** e 11.704 nomes. Cada CNPJ tem um único nome: **o CNPJ é a chave confiável**. A **Starlink** está em `OUTROS` (CNPJ 40154884000153, 994.020 acessos em set/2026): tratar "OUTROS" como um concorrente único distorceria o HHI.
+- **O grupo econômico vale por linha e por mês, não por CNPJ:** 8 CNPJs trocam de grupo dentro de 2025 (ex.: ZAAZ passa de OUTROS a SKY em ago/2025; SKY vira `SKY/ZAAZ` em 2026; a Sempre é absorvida pela BRASIL TECPAR; a DESKTOP passa ao grupo TELECOM AMERICAS em out/2026, fora da janela). Depois do `UNPIVOT`, usar o grupo da própria linha; nunca uma tabela fixa CNPJ → grupo.
 - **A Oi trocou de CNPJ em mar/2025** (sempre no grupo OI): só afeta análises por CNPJ.
-- **Satélite:** `Meio de Acesso = 'Satélite'`: 1.156.926 acessos (1,99%) em set/2026. Maiores: Starlink 994.020; Hughes 117.090; Claro 16.470; Viasat 10.327.
-- **Top 10 grupos em set/2026:** OUTROS 23.595.743; TELECOM AMERICAS 10.903.905; TELEFONICA 8.607.073; OI 3.482.496; BRISANET 1.589.411; BRASIL TECPAR 1.387.961; VERO 1.290.026; GIGA MAIS FIBRA 1.276.717; DESKTOP 1.195.706; TELECOM ITALIA 938.371.
+- **Satélite:** `Meio de Acesso = 'Satélite'`: 1.170.531 acessos (1,99%) em set/2026. Maiores: Starlink 994.020; Hughes 117.090; Claro 16.470; Telebras 13.294; Viasat 10.327.
+- **Top 10 grupos em set/2026:** OUTROS 24.112.697; TELECOM AMERICAS 10.903.905; TELEFONICA 8.607.073; OI 3.482.496; BRISANET 1.589.411; BRASIL TECPAR 1.387.961; VERO 1.290.026; GIGA MAIS FIBRA 1.276.717; DESKTOP 1.195.706; TELECOM ITALIA 938.371.
 
 ---
 
@@ -204,36 +214,53 @@ Todos gerados por `python -m src.download` (baixa e extrai; idempotente).
 
 ## 7. Problemas conhecidos nos dados
 
-Com o motivo de importar para a pipeline e o tratamento de cada um. Os que mais mexem no score são o 1, o 9 e o 11; todos os três têm tratamento hoje.
+Com o motivo de importar para a pipeline e o tratamento de cada um. Os exemplos vêm da base de novembro de 2026, menos onde a versão de 30/11 é citada; o checkup dela está no fim da seção. Os que mais mexem no score são o 1, o 9 e o 11; todos os três têm tratamento hoje.
 
-1. **Picos de um mês só em agosto/2026:** 80 combinações CNPJ × município com agosto acima de 3× o maior entre julho e setembro (157.369 acessos em 75 municípios). Ex.: Massa Telecom em São Miguel das Missões/RS (jul 948, ago 10.051, set 1.034). *Por que importa:* infla a densidade desses municípios, que entra no score. **Etapa 5 (`checks.py`, relatório):** com a definição do relatório (só INTERNET, CNPJ × município, agosto > 3× o maior vizinho e **os dois vizinhos enviados**), são 65 combinações em 64 municípios (34.771 acessos em agosto). Não reproduzi os números acima, da Etapa 2; a diferença deve vir da definição (recorte de produto e de vizinhos). Exigir os dois vizinhos é necessário: sem isso, 956 combinações viram "pico" só porque o provedor não enviou setembro (incompleto). Entre as 15 maiores densidades, só 3 são pico: São Miguel das Missões/RS (154,0 → 28,7 sem o excesso), Passagem/RN (123,6 → 21,7) e Vitorino/PR (80,6 → 28,8). **Etapa 6: tratado pela mediana de 3 meses** (seção 1). A maior densidade do Brasil passou a ser Monte Carlo/SC (88,2), sem pico.
-2. **Crescimento em 12 meses é ruidoso nos municípios pequenos:** 594 com mais de +100% e 146 com menos de −50% (ex.: Sapucaia/PA −98,7%, por um provedor que enviou ~12 mil acessos só de jul a nov/2025). *Por que importa:* o crescimento mede mais a irregularidade de envio que o mercado. Não é pilar do score, mas uma queda de mais de 30% muda a densidade que entra na nota do Expandir (seção 15). Na tabela `indicadores` de hoje (só INTERNET, mediana de 3 meses): 570 acima de +100% e 130 abaixo de −50%; mediana municipal +12,7% contra +7,9% no Brasil; extremo Porto do Mangue/RN, de 12 para 706 acessos (+5.783%).
+1. **Picos de um mês só em agosto/2026:** 80 combinações CNPJ × município com agosto acima de 3× o maior entre julho e setembro (157.369 acessos em 75 municípios). Ex.: Massa Telecom em São Miguel das Missões/RS (jul 948, ago 10.051, set 1.034). *Por que importa:* infla a densidade desses municípios, que entra no score. **Etapa 5 (`checks.py`, relatório):** com a definição do relatório (só INTERNET, CNPJ × município, agosto > 3× o maior vizinho e **os dois vizinhos enviados**), são 65 combinações em 64 municípios (34.771 acessos em agosto). Não reproduzi os números acima, da Etapa 2; a diferença deve vir da definição (recorte de produto e de vizinhos). Exigir os dois vizinhos é necessário: sem isso, 956 combinações viram "pico" só porque o provedor não enviou setembro (incompleto). Entre as 15 maiores densidades, só 3 são pico: São Miguel das Missões/RS (154,0 → 28,7 sem o excesso), Passagem/RN (123,6 → 21,7) e Vitorino/PR (80,6 → 28,8). **Etapa 6: tratado pela mediana de 3 meses** (seção 1). Na versão de 30/11, a mesma definição dá 81 combinações em 80 municípios (40.401 acessos em agosto), tratadas do mesmo jeito. A maior densidade do Brasil é a de São Sebastião do Tocantins/TO (92,8), sem pico, mas com 3,1 contratos de pessoa física por domicílio.
+2. **Crescimento em 12 meses é ruidoso nos municípios pequenos:** 594 com mais de +100% e 146 com menos de −50% (ex.: Sapucaia/PA −98,7%, por um provedor que enviou ~12 mil acessos só de jul a nov/2025). *Por que importa:* o crescimento mede mais a irregularidade de envio que o mercado. Não é pilar do score, mas uma queda de mais de 30% muda a densidade que entra na nota do Expandir (seção 15). Na tabela `indicadores` de hoje (só INTERNET, mediana de 3 meses): 597 acima de +100% e 102 abaixo de −50%; mediana municipal +13,4% contra +8,4% no Brasil; extremo Porto do Mangue/RN, de 12 para 707 acessos (+5.792%).
 3. **Fibra:** combinações sem sentido físico como FTTH + Rádio (139.718), FTTH + Cabo Coaxial (53.253), FTTH + Cabo Metálico (26.324). *Resolvido por decisão:* usar `Meio de Acesso`.
 4. **`Velocidade` tem outliers absurdos** (até 27.783.203.125 Mbps em 2025). *Por que importa:* qualquer média de velocidade fica inválida. Usar `Faixa de Velocidade`.
 5. **Nomes de município variam dentro do mesmo código** na Anatel 2026 (24 códigos). *Por que importa:* nunca agrupar por nome; usar o código e o nome do IBGE.
 6. **198 linhas sem Empresa, Grupo e Porte** em 2026 (CNPJ 11159733000190, todos os meses nulos). *Por que importa:* viram `NULL` no grupo; remover na camada clean.
 7. **CNPJs com o mesmo valor em meses seguidos** (562 em ago→set/2026; 352 em jul→ago/2025). Pode ser repetição do último envio. A verificar; afeta pouco.
 8. **A combinação de colunas descritivas não é única** (1.658 repetidas em 2026). *Por que importa:* não usar essas colunas como chave; somar continua correto.
-9. **Municípios com acessos quase nulos em ago/2026:** Vargem Alegre/MG tem 4 acessos para 5.768 habitantes (densidade 0,07, a menor do Brasil; 1 prestadora só); Vargem Alegre e Livramento/PB não têm nenhum acesso de Pessoa Física. *Por que importa:* aparecem com toda a demanda em aberto (ex.: Vargem Alegre com 2.207 domicílios sem banda larga) e podem subir no score sem motivo real. **Etapa 5 (relatório do `checks.py`):** os meses vizinhos mostram valores baixos e **estáveis** (Vargem Alegre jul/ago/set = 6/4/5; Passagem/PB 5/5/5; Ouro Velho/PB 7/7/7): não é falha de um mês, é provável **sub-declaração** (provedores que não declaram à Anatel). No Brasil, 95 municípios têm densidade < 1 e 547 < 5. **Etapa 6:** a mediana não muda esses casos (valor baixo e estável não é ruído); com ela, 91 municípios ficam com densidade < 1 e 540 com menos de 5. **Desde 29/12/2026:** a regra também compara com a mediana do estado, pega 130 municípios e os tira do ranking do Expandir (seção 15).
+9. **Municípios com acessos quase nulos em ago/2026:** Vargem Alegre/MG tem 4 acessos para 5.768 habitantes (densidade 0,07, a menor do Brasil; 1 prestadora só); Vargem Alegre e Livramento/PB não têm nenhum acesso de Pessoa Física. *Por que importa:* aparecem com toda a demanda em aberto (ex.: Vargem Alegre com 2.207 domicílios sem banda larga) e podem subir no score sem motivo real. **Etapa 5 (relatório do `checks.py`):** os meses vizinhos mostram valores baixos e **estáveis** (Vargem Alegre jul/ago/set = 6/4/5; Passagem/PB 5/5/5; Ouro Velho/PB 7/7/7): não é falha de um mês, é provável **sub-declaração** (provedores que não declaram à Anatel). No Brasil, 95 municípios têm densidade < 1 e 547 < 5. **Etapa 6:** a mediana não muda esses casos (valor baixo e estável não é ruído); com ela, 91 municípios ficam com densidade < 1 e 540 com menos de 5. **Desde 29/12/2026:** a regra também compara com a mediana do estado, e tira do ranking do Expandir quem fica abaixo. Na versão de 30/11, são 82 municípios com densidade < 1, 511 com menos de 5 e 116 fora do ranking (seção 15).
 10. **Densidades altas sem pico:** entre as 15 maiores há cidades de praia (Xangri-lá/RS 82,2; Capão da Canoa/RS 78,1; Bombinhas/SC 77,5; Imbé/RS 76,2). A hipótese das casas de veraneio (donos contados na população de outra cidade) foi **descartada como fator** (28/11/2026): as casas de veraneio costumam manter a internet o ano todo, então esses contratos são reais e o mercado de fato está atendido; a densidade alta descreve bem a situação. Fica, no máximo, como observação nas limitações do README. **Etapa 6:** Tarrafas/CE (111,9) era um CNPJ que só enviou agosto; com a mediana, vai a 15,2. Monte Carlo/SC (88,2) segue sem explicação, com os 3 meses estáveis (8.102 / 8.115 / 8.108): parece real.
-11. **Queda a partir de agosto/2026:** 52 municípios têm agosto mais de 3× abaixo de julho, e setembro continua baixo (ex.: Pedro Régis/PB jul/ago/set = 296/4/4; Belém de Maria/PE 376/14/15; Anajatuba/MA 2.476/48/50). Não é um vale de um mês só: um provedor parou de enviar (ou saiu do mercado) a partir de agosto. *Por que importa:* derruba a densidade e o crescimento desses municípios; mesmo efeito de falso positivo do alerta 9. **Etapa 6:** os vales de UM mês (agosto baixo, setembro de volta: Tupi Paulista, Junqueirópolis) são tratados pela mediana. As quedas que duram a janela inteira passam, inclusive as de 2025 (São Luís de Montes Belos/GO: 9.185 → 1.489 em out/2025, e assim ficou). Para elas, o `alerta_queda_12m` (crescimento < −30%): 256 municípios, 253 deles no Expandir. Pode ser real ou envio: os dados não separam. **Desde 29/12/2026:** no Expandir, a nota usa a maior densidade entre hoje e 12 meses antes (`densidade_score`), e São Luís de Montes Belos foi do 1º para o 88º lugar. Restam 2 com esse alerta entre os 20 primeiros: Auriflama (13º do Expandir) e Tubarão (2º do Converter, onde a regra não se aplica).
+11. **Queda a partir de agosto/2026:** 52 municípios têm agosto mais de 3× abaixo de julho, e setembro continua baixo (ex.: Pedro Régis/PB jul/ago/set = 296/4/4; Belém de Maria/PE 376/14/15; Anajatuba/MA 2.476/48/50). Não é um vale de um mês só: um provedor parou de enviar (ou saiu do mercado) a partir de agosto. *Por que importa:* derruba a densidade e o crescimento desses municípios; mesmo efeito de falso positivo do alerta 9. **Etapa 6:** os vales de UM mês (agosto baixo, setembro de volta: Tupi Paulista, Junqueirópolis) são tratados pela mediana. As quedas que duram a janela inteira passam, inclusive as de 2025 (São Luís de Montes Belos/GO: 9.185 → 1.489 em out/2025, e assim ficou). Para elas, o `alerta_queda_12m` (crescimento < −30%): 219 municípios, 216 deles no Expandir (256 e 253 na base de novembro: parte das quedas era envio atrasado). Pode ser real ou envio: os dados não separam. **Desde 29/12/2026:** no Expandir, a nota usa a maior densidade entre hoje e 12 meses antes (`densidade_score`), e São Luís de Montes Belos está em 85º, e não em 1º. Restam 2 com esse alerta entre os 20 primeiros: Auriflama (13º do Expandir) e Tubarão (2º do Converter, onde a regra não se aplica).
 
 Fechado: ~~BOM no início do arquivo~~ (o DuckDB remove sozinho); ~~Anatel com 5.570 municípios~~ (em 2026 tem os mesmos 5.571 do IBGE).
 
-### Em aberto: a Anatel revisou a base
+### Checkup da base de 30/11/2026
 
-O gold do repositório usa a base baixada em novembro de 2026. A Anatel publicou uma revisão em 30/11/2026, e quem rodar `python -m src.download` agora recebe essa versão. Refiz a pipeline com ela em 29/12/2026, com o mesmo código, para medir a diferença:
+Feito em 29/12/2026, a pedido do José, antes de trocar a base. Os critérios foram escritos antes de olhar os resultados. **Conclusão: usar, com os alertas que já existem.** Nenhum critério de bloqueio foi atingido.
 
-| | Gold do repositório | Com a revisão |
+| Pergunta | Resultado | Decisão |
 |---|---|---|
-| Acessos (Brasil) | 57.755.940 | 58.026.749 |
-| Municípios com acessos diferentes | – | 3.071 |
-| Expandir no ranking / fora por sub-declaração | 4.984 / 130 | 4.998 / 116 |
-| Queda de mais de 30% | 256 | 219 |
-| Top 20 em comum | – | 19 de 20 no Expandir, 21 de 22 no Converter |
-| Spearman com o ranking do repositório | – | 0,998 no Expandir e 0,999 no Converter |
+| O arquivo está íntegro? | Mesmas colunas, sem linha repetida nem valor negativo; as somas de abril a outubro batem com o Total. Janeiro a maio de 2026 e todo o ano de 2025 não mudaram | usar |
+| Códigos de município válidos? | Dois códigos que não existem no IBGE (4300001 e 4300002, 9 acessos da Starlink), só em outubro, fora da janela | usar |
+| O IBGE mudou? | População, domicílios e renda idênticos | usar |
+| Por que 3.071 municípios mudaram? | Envio atrasado que chegou: 3.018 subiram e 53 caíram. Nos 111 que mudaram mais de 20%, uma a três prestadoras explicam a diferença em 110 | usar |
+| O ranking mudou muito? | Spearman com o anterior: 0,998 (Expandir) e 0,999 (Converter). Ficam 19 dos 20 e 21 dos 22 primeiros | usar |
+| E se a janela fosse outra? | De junho a agosto, de agosto a outubro ou 5 meses: ficam 16 a 18 dos 20 primeiros do Expandir, com o mesmo 1º | usar |
 
-O 1º de cada modo é o mesmo. A maior mudança no topo é Juína/MT, que vai do 3º para o 12º lugar: a densidade passa de 10,6 para 14,7. Os exemplos das seções 3 a 5 e deste capítulo são da versão de novembro.
+**Dois casos explicados:**
+
+- **Juína/MT, do 3º para o 12º: correção.** Pela diferença, faltavam agosto e setembro da Startnet. Agora tem 1.998 e 2.158 acessos, perto dos 2.106 de um ano antes. A densidade certa é 14,7, e não 10,6.
+- **Marco/CE, de 6.259 para 21.514 acessos: irregularidade.** A Voo Telecom foi de 4.185 para 14.567 acessos de março para abril, numa cidade de 7.594 domicílios. Provavelmente declara ali clientes de outras cidades. O efeito é só tirar pontos de Marco (4.920º).
+
+**Irregularidades que a base tem** (as de 2025 e do início de 2026 já estavam na de novembro, porque esses meses não mudaram):
+
+- **Cidade trocada.** Prestadoras que lançam os acessos na cidade errada, muitas vezes a de nome vizinho na lista: Araçuaí e Araçaí, Anicuns e Anhanguera, Nazaré e Muritiba. A mediana corrige quando dura um mês só. Na janela, a Gnet saiu de Vera Cruz/BA e apareceu em Capim Grosso/BA. Vera Cruz tem o alerta de queda e fica em 112º.
+- **Contratos demais.** 115 municípios têm mais de 1,2 contrato de pessoa física por domicílio (110 antes). Parte é cidade de praia, parte é erro. Eles perdem pontos, não ganham: o melhor do Expandir está em 345º. Sem os 115, os 20 primeiros do Expandir seriam os mesmos.
+- **Prestadora que sumiu sem alerta.** Em 95 municípios do Expandir, uma prestadora com 20% ou mais dos acessos não enviou agosto nem setembro, e a queda total ficou abaixo de 30%. Se todas as prestadoras assim (3.246 casos no país, 517 mil acessos) ainda atendessem, 18 dos 20 primeiros e 98 dos 100 primeiros do Expandir continuariam.
+
+**O que escapa das regras no topo:**
+
+- **Pitanga/PR (3º).** A Paraná Web tinha 2.097 acessos em junho e não enviou mais nada, nem em outubro. A queda em 12 meses é de 24%, abaixo do corte de 30%. Com ela, a densidade iria de 9,1 para 15,0, e a cidade para o 24º lugar. A base de novembro já tinha o mesmo problema (4º).
+- **Bonito/MS (8º), Aquidauana/MS (9º) e Camapuã/MS (18º)** também perderam uma prestadora em 2026. Com a maior densidade dos últimos 24 meses, continuariam entre os 100 primeiros (15º, 12º e 55º).
+- **Itanhém/BA (95º)** voltou ao ranking por pouco: 1,14 acesso por 100 habitantes, contra o corte de 1. Tem o alerta de queda (−77%), e a nota já usa a densidade de um ano antes.
+
+Critérios, scripts e tabelas do checkup ficaram fora do repositório. O que dá para refazer daqui são o `src/checks.py` e o `src/sensibilidade.py`.
 
 ---
 
@@ -328,7 +355,8 @@ O `src/checks.py` tem **42 checagens, e todas passam** (última rodada: 29/12/20
 
 Prints, deploy no Streamlit Community Cloud e link no README: feitos em 28 e 29/11/2026. O que resta:
 
-- **Base da Anatel:** decidir quando refazer o gold com a revisão de 30/11/2026 (seção 7). Muda o ranking, os números do README e os prints.
+- **Provedora que para de declarar, com queda menor que 30%:** decidir se vira alerta. Caso concreto: Pitanga/PR (seção 7).
+- **Próxima janela:** outubro ainda está incompleto. Quando andar, a compra da Desktop pela Claro passa a juntar as duas no HHI; medido na janela atual, os 20 primeiros não mudam.
 - **Pesos CRITIC:** decidir se o cálculo passa a usar os mesmos municípios e a mesma densidade da nota (seção 14). O efeito é pequeno.
 - **Modelo de penetração esperada (V2):** fica para depois.
 - **Média geométrica** como cenário da sensibilidade, e **malha com topologia compartilhada** (seção 13).
@@ -337,21 +365,21 @@ Prints, deploy no Streamlit Community Cloud e link no README: feitos em 28 e 29/
 
 ## 12. Score: resultados
 
-Medido em 29/12/2026 no `data/gold/municipios.parquet`, janela jul a set/2026. Os resultados com pesos iguais estão na seção 16.
+Medido em 29/12/2026 no `data/gold/municipios.parquet`, janela jul a set/2026. Base da Anatel de 30/11/2026. Os resultados com a base de novembro e com pesos iguais estão na seção 16.
 
 | Modo | Municípios | No ranking | Score mín. / máx. | Sub-declaração | Satélite urbano | Queda > 30% | Já com fibra |
 |---|---|---|---|---|---|---|---|
-| Expandir | 5.114 | 4.984 | 9,3 / 89,8 | 130 (fora do ranking) | 234 | 253 | 730 |
-| Converter | 456 | 456 | 13,9 / 80,4 | 0 | 0 | 3 | não se aplica |
+| Expandir | 5.114 | 4.998 | 9,2 / 90,0 | 116 (fora do ranking) | 234 | 216 | 737 |
+| Converter | 456 | 456 | 13,8 / 80,4 | 0 | 0 | 3 | não se aplica |
 | Sem dados | 1 (Boa Esperança do Norte) | – | – | – | – | – | – |
 
-**Top 10 Expandir:** Chapadão do Sul/MS (89,8), Água Boa/MT (86,2), Juína/MT (85,4), Pitanga/PR (84,7), Sapezal/MT (84,6, satélite urbano), Aparecida do Taboado/MS (84,6), Santa Fé do Sul/SP (82,6), Ivinhema/MS (82,5), Bonito/MS (82,5, satélite urbano), Aquidauana/MS (82,3, satélite urbano). Perfil: cidades médias do agro (MT, MS, GO, interior de SP), com renda alta e densidade baixa.
+**Top 10 Expandir:** Chapadão do Sul/MS (90,0), Água Boa/MT (86,2), Pitanga/PR (84,7, conferir: seção 7), Sapezal/MT (84,7, satélite urbano), Aparecida do Taboado/MS (84,6), Santa Fé do Sul/SP (82,7), Ivinhema/MS (82,6), Bonito/MS (82,5, satélite urbano), Aquidauana/MS (82,3, satélite urbano), Silvânia/GO (82,0, satélite urbano). Perfil: cidades médias do agro (MT, MS, GO, interior de SP), com renda alta e densidade baixa.
 
-**Top 10 Converter:** Anápolis/GO (80,4), Tubarão/SC (80,3, queda −39%), Chapecó/SC (77,9), Criciúma/SC (76,9), Jaboatão dos Guararapes/PE (76,7), Fortaleza/CE (76,4), Gravataí/RS (76,1), Recife/PE (75,6), Salvador/BA (75,3), Goiânia/GO (75,1). Perfil: cidades grandes e médias com fibra da Vivo e participação baixa (ex.: Fortaleza 8,0%, Anápolis 7,0%, Tubarão 4,5%).
+**Top 10 Converter:** Anápolis/GO (80,4), Tubarão/SC (80,3, queda −39%), Chapecó/SC (77,8), Jaboatão dos Guararapes/PE (76,9), Criciúma/SC (76,9), Fortaleza/CE (76,4), Recife/PE (76,2), Gravataí/RS (76,1), Salvador/BA (75,3), Olinda/PE (75,2). Perfil: cidades grandes e médias com fibra da Vivo e participação baixa (ex.: Fortaleza 8,0%, Anápolis 6,9%, Tubarão 4,5%).
 
 **Alertas no topo do Expandir:** queda > 30%: 1 no top 20 (Auriflama/SP, 13º) e 5 no top 100. Satélite urbano: 6 no top 20 e 20 no top 100. Mercado já com fibra: nenhum no top 100. **No Converter:** 1 queda no top 20 (Tubarão), a mesma no top 100.
 
-**Municípios que o José conhece:** São Paulo (Converter, 245º de 456, score 48,5: maior mercado e renda alta, mas a Vivo já tem 44,8%), Itajubá (Converter, 354º, score 40,5: Vivo com 7,8%, mas densidade alta e mercado dominado pela G6) e Maria da Fé (Expandir, 1.644º de 4.984, score 55,7).
+**Municípios que o José conhece:** São Paulo (Converter, 247º de 456, score 48,5: maior mercado e renda alta, mas a Vivo já tem 44,8%), Itajubá (Converter, 354º, score 40,5: Vivo com 7,8%, mas densidade alta e mercado dominado pela G6) e Maria da Fé (Expandir, 1.652º de 4.998, score 55,7).
 
 **O score de um modo não é comparável com o do outro:** cada um diz quão boa é a oportunidade entre as do mesmo tipo.
 
@@ -359,26 +387,26 @@ Medido em 29/12/2026 no `data/gold/municipios.parquet`, janela jul a set/2026. O
 
 Pontos de um pilar = percentil × peso do pilar. As medianas são dos municípios no ranking.
 
-**Expandir: Chapadão do Sul/MS (score 89,8)**
+**Expandir: Chapadão do Sul/MS (score 90,0)**
 
 | Indicador | Valor | Mediana do Expandir | Percentil | Pontos |
 |---|---|---|---|---|
-| Domicílios urbanos | 10.186 | 2.207 | 0,91 | 22,8 de 25 |
-| Densidade | 7,9 | 18,3 | 0,83 | 25,0 de 30 |
-| Renda média | R$ 2.091 | R$ 1.129 | 0,96 | 28,8 de 30 |
-| HHI | 2.644 | 4.337 | 0,88 | 13,2 de 15 |
+| Domicílios urbanos | 10.186 | 2.205 | 0,91 | 22,8 de 25 |
+| Densidade | 8,1 | 18,4 | 0,83 | 24,9 de 30 |
+| Renda média | R$ 2.091 | R$ 1.127 | 0,96 | 28,8 de 30 |
+| HHI | 2.542 | 4.295 | 0,90 | 13,5 de 15 |
 
-É bom em todos os pilares ao mesmo tempo (nenhum abaixo de 0,83) e não tem alerta. Os acessos caíram 5% em 12 meses, longe do corte de 30%.
+É bom em todos os pilares ao mesmo tempo (nenhum abaixo de 0,83) e não tem alerta. Os acessos caíram 3% em 12 meses, longe do corte de 30%.
 
 **Converter: Anápolis/GO (score 80,4)**
 
 | Indicador | Valor | Mediana do Converter | Percentil | Pontos |
 |---|---|---|---|---|
 | Domicílios urbanos | 139.993 | 38.084 | 0,88 | 17,7 de 20 |
-| Densidade | 17,2 | 34,1 | 0,95 | 19,1 de 20 |
+| Densidade | 17,3 | 34,1 | 0,95 | 19,1 de 20 |
 | Renda média | R$ 1.723 | R$ 1.734 | 0,49 | 9,8 de 20 |
-| HHI | 1.340 | 2.336 | 0,93 | 18,7 de 20 |
-| Participação da Vivo | 7,0% | 12,3% | 0,76 | 15,2 de 20 |
+| HHI | 1.318 | 2.320 | 0,93 | 18,7 de 20 |
+| Participação da Vivo | 6,9% | 12,3% | 0,76 | 15,2 de 20 |
 
 Cidade grande com fibra da Vivo, metade da densidade típica do Converter, mercado pulverizado e Vivo com só 7%: o perfil de conversão. A renda é mediana (o único pilar fraco), compensada pelos outros quatro. Sem alertas.
 
@@ -389,26 +417,26 @@ Cada cenário muda uma coisa só e é comparado com o score padrão de cada modo
 | Cenário | Expandir: Spearman / top 20 / pos. do 1º | Converter: Spearman / top 20 / pos. do 1º |
 |---|---|---|
 | Pesos iguais | 0,971 / 16 de 20 / 1º | já é o padrão |
-| Peso 2x: demanda | 0,945 / 16 de 20 / 1º | 0,948 / 15 de 22 / 1º |
-| Peso 2x: saturação | 0,824 / 12 de 20 / 1º | 0,915 / 15 de 22 / 1º |
-| Peso 2x: renda | 0,855 / 13 de 20 / 1º | 0,909 / 13 de 22 / 8º |
-| Peso 2x: concorrência | 0,966 / 16 de 20 / 1º | 0,962 / 18 de 22 / 2º |
-| Peso 2x: conversão | – | 0,927 / 16 de 22 / 4º |
-| Sem: demanda | 0,773 / 4 de 20 / 5º | 0,875 / 14 de 22 / 3º |
-| Sem: saturação | 0,758 / 2 de 20 / 34º | 0,883 / 10 de 22 / 22º |
-| Sem: renda | 0,728 / 1 de 20 / 44º | 0,888 / 11 de 22 / 6º |
-| Sem: concorrência | 0,930 / 11 de 20 / 1º | 0,876 / 13 de 22 / 3º |
-| Sem: conversão | – | 0,868 / 11 de 22 / 5º |
-| Renda mediana em vez de média | 0,990 / 14 de 20 / 1º | 0,983 / 15 de 22 / 2º |
-| Pesos CRITIC | 0,983 / 17 de 20 / 1º | 0,986 / 18 de 22 / 2º |
+| Peso 2x: demanda | 0,945 / 17 de 20 / 1º | 0,948 / 15 de 21 / 1º |
+| Peso 2x: saturação | 0,827 / 11 de 20 / 1º | 0,916 / 14 de 21 / 1º |
+| Peso 2x: renda | 0,855 / 14 de 20 / 1º | 0,909 / 12 de 21 / 8º |
+| Peso 2x: concorrência | 0,966 / 16 de 20 / 1º | 0,962 / 17 de 21 / 2º |
+| Peso 2x: conversão | – | 0,928 / 15 de 21 / 4º |
+| Sem: demanda | 0,774 / 4 de 20 / 5º | 0,876 / 13 de 21 / 3º |
+| Sem: saturação | 0,757 / 2 de 20 / 31º | 0,883 / 9 de 21 / 22º |
+| Sem: renda | 0,730 / 1 de 20 / 42º | 0,889 / 11 de 21 / 6º |
+| Sem: concorrência | 0,930 / 11 de 20 / 1º | 0,877 / 14 de 21 / 3º |
+| Sem: conversão | – | 0,868 / 11 de 21 / 5º |
+| Renda mediana em vez de média | 0,990 / 14 de 20 / 1º | 0,983 / 15 de 21 / 2º |
+| Pesos CRITIC | 0,983 / 18 de 20 / 1º | 0,986 / 17 de 21 / 2º |
 
-(O top 20 do Converter tem 22 municípios por causa de empates no score.)
+(O top 20 do Converter tem 21 municípios por causa de um empate no score.)
 
 **Conclusões:**
 
-1. **A ordem geral aguenta mudanças de peso:** com um peso dobrado, o Spearman fica entre 0,82 e 0,97. Sem um pilar inteiro, cai para 0,73 a 0,93.
-2. **O topo muda mais.** Com peso dobrado, saem de 4 a 8 dos 20 primeiros do Expandir, e o 1º continua em 1º. Sem demanda, saturação ou renda, ficam só 1 a 4: quem chega ao topo é bom em todos os pilares ao mesmo tempo.
-3. **Renda média ou mediana:** a ordem geral quase não muda, mas 6 dos 20 primeiros do Expandir trocam. Saem Bonito, Pilar do Sul, Camapuã, Santa Helena de Goiás, Piraí e Hidrolândia, que ficariam entre o 23º e o 49º lugar.
+1. **A ordem geral aguenta mudanças de peso:** com um peso dobrado, o Spearman fica entre 0,83 e 0,97. Sem um pilar inteiro, cai para 0,73 a 0,93.
+2. **O topo muda mais.** Com peso dobrado, saem de 3 a 9 dos 20 primeiros do Expandir, e o 1º continua em 1º. Sem demanda, saturação ou renda, ficam só 1 a 4: quem chega ao topo é bom em todos os pilares ao mesmo tempo.
+3. **Renda média ou mediana:** a ordem geral quase não muda, mas 6 dos 20 primeiros do Expandir trocam. Saem Bonito, Camapuã, Santa Helena de Goiás, Piraí, Hidrolândia e Paraíso do Tocantins, que ficariam entre o 23º e o 48º lugar.
 4. **Spearman alto, sozinho, não prova que os pesos estão certos.** Renda e saturação puxam em sentidos opostos, e parte da estabilidade vem daí (seção 15).
 5. **O top 20 deve ser lido como lista de candidatos fortes, não como ordem exata.** Por isso o app tem pesos ajustáveis.
 
@@ -443,17 +471,17 @@ Lê só `data/gold/` (Parquet, GeoJSON e JSON do CRITIC), com `@st.cache_data`: 
 | **Mapa** | Ao lado do ranking, só com os municípios que têm score. Quatro faixas fixas de cor. O município localizado ganha borda branca e zoom. |
 | **Ficha** | Oito indicadores, os pontos de cada pilar (que acompanham os pesos escolhidos e somam o score), os alertas e um resumo por regras. No Expandir com queda forte, uma linha avisa que a nota usa a densidade de 12 meses antes. |
 
-**Faixas do mapa hoje** (0–35 fraco, 35–60 regular, 60–80 bom, 80–100 ótimo): no Expandir, 533 / 3.417 / 1.020 / 14 municípios; no Converter, 50 / 302 / 102 / 2. O score é uma média de percentis, e por isso a maioria fica no meio.
+**Faixas do mapa hoje** (0–35 fraco, 35–60 regular, 60–80 bom, 80–100 ótimo): no Expandir, 530 / 3.433 / 1.019 / 16 municípios; no Converter, 51 / 302 / 101 / 2. O score é uma média de percentis, e por isso a maioria fica no meio.
 
-**Alerta de mercado já com fibra** (só no Expandir): 730 municípios, todos no ranking, nenhum no top 100. O mais bem colocado é Francisco Beltrão/PR (142º), e 114 têm score "bom" ou "ótimo". Exemplo que originou o alerta: São Lourenço do Oeste/SC, 478º, score 65,6, com 95,1% de fibra e 88 contratos de pessoa física por 100 domicílios. O porquê dos cortes está na seção 16.
+**Alerta de mercado já com fibra** (só no Expandir): 737 municípios, todos no ranking, nenhum no top 100. O mais bem colocado é Francisco Beltrão/PR (145º), e 113 têm score "bom" ou "ótimo". Exemplo que originou o alerta: São Lourenço do Oeste/SC, 486º, score 65,6, com 95,1% de fibra e 88 contratos de pessoa física por 100 domicílios. O porquê dos cortes está na seção 16.
 
 **Densidade na ficha:** a de hoje, por 100 habitantes, com a leitura por casa embaixo ("≈ 2 em cada 10 casas"), que conta só contratos de pessoa física. Trocar habitantes por domicílios quase não mudaria a ordem (Spearman de 0,986 no Expandir).
 
 ### O score é compensatório
 
-O score soma os pilares: um ponto forte compensa um ponto fraco, e o modelo não trata combinações. Exemplo que o José achou testando o app: Abadia dos Dourados/MG (2.417º, score 50,6) tem percentil 0,17 em saturação (densidade 31,3; 5,2 de 30 pontos) e 0,87 em concorrência (HHI 2.744; 13,0 de 15 pontos). É uma oportunidade de **tomar mercado de provedores pequenos**, não de conectar casas novas, e a soma junta os dois tipos num número; a ficha mostra a diferença.
+O score soma os pilares: um ponto forte compensa um ponto fraco, e o modelo não trata combinações. Exemplo que o José achou testando o app: Abadia dos Dourados/MG (2.433º, score 50,6) tem percentil 0,17 em saturação (densidade 31,3; 5,2 de 30 pontos) e 0,86 em concorrência (HHI 2.744; 12,9 de 15 pontos). É uma oportunidade de **tomar mercado de provedores pequenos**, não de conectar casas novas, e a soma junta os dois tipos num número; a ficha mostra a diferença.
 
-Medido nos 5.440 municípios com score: saturação × concorrência têm correlação de −0,07 (Expandir) e 0,18 (Converter), e discordam muito (percentis a mais de 0,5 de distância) em 26,8% e 21,3% dos municípios, perto dos 25% esperados se fossem independentes. **Não se anulam de forma sistemática.** O par que se anula de verdade é saturação × renda (−0,60 nos dois modos; discordam muito em 42% e 44%), já registrado na seção 1 como tensão real.
+Medido nos 5.454 municípios com score: saturação × concorrência têm correlação de −0,06 (Expandir) e 0,19 (Converter), e discordam muito (percentis a mais de 0,5 de distância) em 26,4% e 21,7% dos municípios, perto dos 25% esperados se fossem independentes. **Não se anulam de forma sistemática.** O par que se anula de verdade é saturação × renda (−0,60 nos dois modos; discordam muito em 42% e 44%), já registrado na seção 1 como tensão real.
 
 Alternativa não adotada: média geométrica, que penaliza o desequilíbrio. Pode virar um cenário do `src/sensibilidade.py` no futuro.
 
@@ -468,10 +496,10 @@ Opção do app com pesos tirados da estrutura dos próprios dados (pedido do Jos
 | Indicador | Escala | Assimetria | Máx ÷ mediana | Tratamento para os pesos |
 |---|---|---|---|---|
 | Domicílios urbanos | 81 a 4,3 milhões | 16,0 / 12,0 | 164× / 113× | log (assimetria 0,34 / 0,75) |
-| Densidade | 0,07 a 88 | 0,78 / 0,47 | 5× / 2× | nenhuma (o log piora: −0,96 / −0,88) |
+| Densidade | 0,07 a 93 | 0,83 / 0,49 | 5× / 2× | nenhuma (o log piora: −0,96 / −0,88) |
 | Renda per capita média | R$ 289 a 4.300 | 0,84 / 1,36 | 3× / 2,5× | log (0,05 / 0,24) |
-| HHI | 609 a 10.000 | 0,75 / 1,17 | 2,3× / 2,9× | nenhuma |
-| Participação da Vivo | só Converter, 0,7% a 55% | – / 1,13 | – / 4,4× | nenhuma (no Expandir, 70% são zero) |
+| HHI | 595 a 10.000 | 0,75 / 1,17 | 2,3× / 2,9× | nenhuma |
+| Participação da Vivo | só Converter, 0,7% a 55% | – / 1,14 | – / 4,4× | nenhuma (no Expandir, 70% são zero) |
 
 Depois do tratamento: corte nos percentis 1 e 99 e reescala para 0–1 no sentido "1 = melhor". O score continua usando os percentis; o tratamento serve só para o cálculo dos pesos, porque o CRITIC precisa da dispersão real dos valores (um percentil tem sempre a mesma dispersão).
 
@@ -495,16 +523,16 @@ CRITIC: peso = desvio-padrão do indicador normalizado × soma de (1 − correla
 | Pilar | Padrão Expandir | CRITIC Expandir | Entropia Expandir | Padrão Converter | CRITIC Converter | Entropia Converter |
 |---|---|---|---|---|---|---|
 | Demanda | 25% | 20,6% | 27,7% | 20% | 18,1% | 33,2% |
-| Saturação | 30% | 28,7% | 16,4% | 20% | 19,2% | 13,1% |
-| Renda | 30% | 28,8% | 34,0% | 20% | 21,1% | 24,7% |
-| Concorrência | 15% | 22,0% | 21,9% | 20% | 17,0% | 12,4% |
+| Saturação | 30% | 28,4% | 16,4% | 20% | 19,2% | 13,1% |
+| Renda | 30% | 29,0% | 34,0% | 20% | 21,1% | 24,7% |
+| Concorrência | 15% | 21,9% | 21,9% | 20% | 17,0% | 12,4% |
 | Espaço de conversão | – | – | – | 20% | 24,6% | 16,5% |
 
-Comparado com o padrão de hoje (`src/sensibilidade.py`), o CRITIC dá Spearman de 0,983 no Expandir (17 dos 20 primeiros continuam, e o 1º também) e 0,986 no Converter (18 de 22; Tubarão passa Anápolis). A Entropia (peso pela desigualdade da distribuição) foi rejeitada: é muito sensível à transformação e muda mais o ranking (Spearman de 0,923 e 0,902; ficam 11 de 20 e 12 de 22; novo 1º do Converter: Goiânia).
+Comparado com o padrão de hoje (`src/sensibilidade.py`), o CRITIC dá Spearman de 0,983 no Expandir (18 dos 20 primeiros continuam, e o 1º também) e 0,986 no Converter (17 de 21; Tubarão passa Anápolis). A Entropia (peso pela desigualdade da distribuição) foi rejeitada: é muito sensível à transformação e muda mais o ranking (Spearman de 0,924 e 0,900; ficam 12 de 20 e 13 de 21; novo 1º do Converter: Goiânia). Os pesos da Entropia são os calculados em 28/11/2026.
 
-**Com que municípios o CRITIC é calculado.** O `src/pesos.py` usa todos os municípios de cada modo, inclusive os 130 fora do ranking, e a `densidade` de hoje, não a `densidade_score`. Conferido em 29/12/2026: rodar o cálculo sobre o gold atual dá exatamente o JSON do repositório. Só com os municípios do ranking e com a `densidade_score`, os pesos do Expandir seriam 20,6% / 28,3% / 29,0% / 22,1%, no lugar de 20,6% / 28,7% / 28,8% / 22,0%: Spearman de 0,9999 entre os dois rankings e os mesmos 20 primeiros. O Converter não mudaria. Como mudaria uma opção do app, fica como decisão em aberto (seção 11).
+**Com que municípios o CRITIC é calculado.** O `src/pesos.py` usa todos os municípios de cada modo, inclusive os 116 fora do ranking, e a `densidade` de hoje, não a `densidade_score`. Só com os municípios do ranking e com a `densidade_score`, os pesos do Expandir seriam 20,6% / 28,1% / 29,2% / 22,1%, no lugar de 20,6% / 28,4% / 29,0% / 21,9%: Spearman de 0,9999 entre os dois rankings e 19 dos 20 primeiros em comum. O Converter não mudaria. Como mudaria uma opção do app, fica como decisão em aberto (seção 11).
 
-No app, os pesos CRITIC entram multiplicados pelo número de pilares (escala em que a média dos pesos é 1,00: no Expandir, 0,82 / 1,15 / 1,15 / 0,88) e arredondados para o passo de 0,01 dos controles; o peso efetivo pode diferir do JSON em até ~0,1 ponto percentual. Checagem: o JSON tem os pilares de cada modo, pesos > 0 e soma 1.
+No app, os pesos CRITIC entram multiplicados pelo número de pilares (escala em que a média dos pesos é 1,00: no Expandir, 0,83 / 1,14 / 1,16 / 0,88) e arredondados para o passo de 0,01 dos controles; o peso efetivo pode diferir do JSON em até ~0,1 ponto percentual. Checagem: o JSON tem os pilares de cada modo, pesos > 0 e soma 1.
 
 ---
 
@@ -517,7 +545,7 @@ Resultado da auditoria do score. Vale só para o **Expandir**; o Converter não 
 | Regra | Antes | Agora |
 |---|---|---|
 | Pesos do Expandir | 25% em cada pilar | demanda 25%, saturação 30%, renda 30%, concorrência 15% |
-| Possível sub-declaração | menos de 1 acesso por 100 hab.; só alerta (91 municípios) | também menos de 10% da mediana da densidade do estado; fora do ranking (130 municípios) |
+| Possível sub-declaração | menos de 1 acesso por 100 hab.; só alerta (91 municípios) | também menos de 10% da mediana da densidade do estado; fora do ranking (116 municípios) |
 | Queda de mais de 30% em 12 meses | só alerta | alerta, e o score usa a maior densidade entre hoje e 12 meses antes, as duas com a população de 2026 (`densidade_score`) |
 | Converter | 20% em cada pilar | igual |
 
@@ -527,12 +555,12 @@ Peso igual não é influência igual. Influência = peso × covariância do pila
 
 | Pilar | Pesos iguais | 25/30/30/15 |
 |---|---|---|
-| Demanda | 36% | 40% |
-| Saturação | 8% | 15% |
-| Renda | 16% | 24% |
+| Demanda | 37% | 40% |
+| Saturação | 8% | 16% |
+| Renda | 15% | 24% |
 | Concorrência | 40% | 21% |
 
-A coluna dos pesos iguais foi medida antes do tratamento do dado suspeito. Com ele, seria 37% / 7% / 16% / 40%.
+As duas colunas usam a base de 30/11/2026. Na de novembro, com o mesmo tratamento, seriam 37% / 7% / 16% / 40% e 40% / 15% / 24% / 21%.
 
 Renda e saturação se anulam em parte (correlação de −0,60 entre os percentis). A concorrência anda junto com a demanda e com a renda, e por isso pesava mais do que o seu 25%.
 Os pesos continuam sendo uma escolha apoiada em testes. Não há dado público que diga onde entrar deu certo (seção 14).
@@ -544,31 +572,31 @@ Os pesos continuam sendo uma escolha apoiada em testes. Não há dado público q
 | Onde | Peso da concorrência |
 |---|---|
 | Brasil inteiro | 13% |
-| 7 lotes por tamanho da cidade | 17% |
+| 7 lotes por tamanho da cidade | 15% |
 | 7 lotes por localização (código IBGE) | 17% |
 | 798 lotes sorteados | 13% |
 
-O 15% é o meio entre 13% e 17%: arredondamento, não medida.
+O 15% é o meio entre 13% e 17%: arredondamento, não medida. (Na escolha, com a base de novembro e sem o tratamento do dado suspeito, os lotes por tamanho davam 17%.)
 
 **Conferência com entradas reais.** 2.759 entradas de provedores (sem a Vivo) em municípios do Expandir, de 2022 a 2025. Entrada = provedor sem acessos no município num ano e com 20 ou mais acessos de fibra de pessoa física no ano seguinte (até metade dos domicílios urbanos), que já declarava em outro lugar do país e que não parece compra de outro provedor. A nota usa os pilares do ano anterior à entrada; o resultado é o número de acessos de fibra um ano depois dela. A correlação é com a posição do resultado, dentro de cada ano.
 
 | Pesos (dem./sat./renda/conc.) | Influência | Clientes | Por 100 domicílios | Top 20 em comum |
 |---|---|---|---|---|
-| **25/30/30/15 (adotado)** | 40/15/24/21 | 0,192 | −0,203 | 20 |
-| 25/25/25/25 | 37/7/16/40 | 0,175 | −0,235 | 16 |
+| **25/30/30/15 (adotado)** | 40/16/24/21 | 0,192 | −0,203 | 20 |
+| 25/25/25/25 | 37/8/15/40 | 0,175 | −0,235 | 16 |
 | 25/29/29/17 | 39/14/22/25 | 0,189 | −0,211 | 19 |
-| 25/31/31/13 | 40/17/26/17 | 0,195 | −0,194 | 18 |
-| 25/27,5/27,5/20 | 39/11/20/31 | 0,184 | −0,221 | 18 |
-| 25/32,5/32,5/10 | 39/20/29/12 | 0,199 | −0,180 | 14 |
-| 20/32,5/32,5/15 | 28/21/30/21 | 0,174 | −0,159 | 17 |
-| 35/25/25/15 | 61/7/14/18 | 0,216 | −0,270 | 17 |
+| 25/31/31/13 | 40/18/26/17 | 0,195 | −0,194 | 18 |
+| 25/27,5/27,5/20 | 39/12/19/31 | 0,184 | −0,221 | 18 |
+| 25/32,5/32,5/10 | 39/21/28/12 | 0,199 | −0,180 | 15 |
+| 20/32,5/32,5/15 | 28/22/30/21 | 0,174 | −0,159 | 17 |
+| 35/25/25/15 | 61/7/14/18 | 0,216 | −0,270 | 18 |
 | 25/35/25/15 | 38/34/8/20 | 0,196 | −0,182 | 16 |
-| 25/25/35/15 | 37/1/42/20 | 0,181 | −0,215 | 15 |
-| 19/33/31/17 (influência igual) | 25/24/26/25 | 0,168 | −0,155 | 17 |
+| 25/25/35/15 | 37/1/41/20 | 0,181 | −0,215 | 16 |
+| 19/33/31/17 (influência igual) | 26/25/24/25 | 0,168 | −0,155 | 16 |
 
-A influência e o top 20 usam o gold atual; as correlações usam o painel de 2021 a 2026 da auditoria, sem o tratamento do dado suspeito. A última linha está arredondada; com os pesos exatos (19,3/33,1/30,6/17,0), a correlação é 0,170. Foi a primeira proposta, descartada por acompanhar os clientes pior que os pesos iguais.
+A influência e o top 20 usam o gold atual; as correlações usam o painel de 2021 a 2026 da auditoria, que já foi montado com a base de 30/11/2026, sem o tratamento do dado suspeito. A última linha está arredondada; com os pesos exatos (19,3/33,1/30,6/17,0), a correlação é 0,170. Foi a primeira proposta, descartada por acompanhar os clientes pior que os pesos iguais.
 
-Ganho do adotado sobre 25% em cada pilar: 0,017 (intervalo de 95%, sorteando estados: 0,008 a 0,027). Aparece nos 7 lotes por tamanho, em 6 dos 7 por localização e em 761 dos 798 sorteados (95%). O total de clientes, sozinho, pediria mais demanda e menos concorrência; por 100 domicílios, pediria o contrário na demanda. O 25% da demanda é o meio-termo.
+Ganho do adotado sobre 25% em cada pilar: 0,017 (intervalo de 95%, sorteando estados: 0,008 a 0,027). Aparece nos 7 lotes por tamanho, nos 7 por localização e em 777 dos 798 sorteados (97%). O total de clientes, sozinho, pediria mais demanda e menos concorrência; por 100 domicílios, pediria o contrário na demanda. O 25% da demanda é o meio-termo.
 
 ### Por que não no Converter
 
@@ -576,9 +604,11 @@ A mesma regra deu 20/24/24/12/20. O pilar mais fraco iria de 9% para 15% da infl
 
 ### Por que a mediana do estado
 
-O corte de 1 acesso por 100 habitantes deixa passar município com 2 acessos por 100 num estado em que o normal é 22. A mediana é a dos municípios do Expandir de cada estado, no `03_score.sql`. A regra ideal compara com a densidade esperada para a renda e o tamanho de cada lugar, e isso depende do modelo da V2. Limite conhecido: municípios como Alto Taquari/MT (2,1 acessos por 100, 43º) e Chapadão do Céu/GO (2,0) ficam no ranking, porque estão pouco acima do corte do estado.
+O corte de 1 acesso por 100 habitantes deixa passar município com 2 acessos por 100 num estado em que o normal é 22. A mediana é a dos municípios do Expandir de cada estado, no `03_score.sql`. A regra ideal compara com a densidade esperada para a renda e o tamanho de cada lugar, e isso depende do modelo da V2. Limite conhecido: municípios como Alto Taquari/MT (2,1 acessos por 100, 43º) e Chapadão do Céu/GO (2,0, 45º) ficam no ranking, porque estão pouco acima do corte do estado.
 
 ### Efeito (comparação com os pesos iguais, sem o tratamento)
+
+Medido com a base de novembro, para isolar o efeito da regra. As contagens de hoje estão na seção 12.
 
 - Expandir com score: 4.984 municípios (eram 5.114).
 - 16 dos 20 primeiros continuam no top 20. Saem São Luís de Montes Belos (1º para 88º), Corumbá (7º para 70º), São Gonçalo (20º para 29º) e Paraíso do Tocantins (17º para 21º).
@@ -588,7 +618,7 @@ O corte de 1 acesso por 100 habitantes deixa passar município com 2 acessos por
 ### Duas correções de leitura
 
 - **R² de 0,31 da fibra da Vivo (seção 14).** Vem em boa parte da diferença entre São Paulo e o resto do país. Com estados inteiros fora do treino, cai para cerca de 0,04.
-- **Marco/CE (seção 1).** Na revisão da Anatel de 30/11/2026, julho aparece com 21.506 acessos e agosto com 21.519: agosto deixou de ser um pico isolado, e a mediana volta a 21.514. O gold do repositório ainda usa a versão anterior da base.
+- **Marco/CE (seção 1).** Na revisão da Anatel de 30/11/2026, julho aparece com 21.506 acessos e agosto com 21.519: agosto deixou de ser um pico isolado, e a mediana volta a 21.514. É o valor em uso hoje, e também é estranho: 16.018 contratos de pessoa física para 7.594 domicílios (seção 7).
 
 Checagens novas (41ª e 42ª): a regra de sub-declaração e a `densidade_score`. As de percentil, score e posição passaram a aceitar município do Expandir fora do ranking.
 
@@ -607,6 +637,7 @@ O que foi trocado, com a data e o motivo. Os textos abaixo da linha do tempo sã
 | 29/11/2026 | App no ar e tema escuro fixo | publicar o MVP | seção 13 |
 | 19/12/2026 | Visual de painel, clique no ranking e no mapa, alerta de mercado com fibra, leitura por casa | uso do app pelo José | seção 13 |
 | 29/12/2026 | Pesos do Expandir em 25/30/30/15, sub-declaração fora do ranking, `densidade_score` | auditoria: a concorrência decidia 40% da nota e a saturação, 7%; o 1º colocado vinha de uma queda suspeita | seção 15 |
+| 29/12/2026 | Base da Anatel de novembro trocada pela de 30/11/2026 | o arquivo antigo saiu do ar, e o novo traz envios atrasados | seções 2, 7 e 12 |
 | 29/12/2026 | Estas notas reorganizadas: estado atual primeiro, histórico aqui | os resultados antigos apareciam como se fossem os de hoje | – |
 
 ### Status e próximos passos (até 28/11/2026)
@@ -781,3 +812,96 @@ Testes: o `AppTest` percorreu 13 situações depois de cada passo (os dois modos
 Pedido do José (28/11/2026): uma opção no app com pesos definidos pelos dados, em vez de só pesos iguais ou escolhidos à mão. Implementado em `src/pesos.py` → `data/gold/pesos_critic.json`; no app, o seletor "Conjunto de pesos: Iguais (padrão) / Definidos pelos dados (CRITIC) / Personalizados". O rótulo era "Iguais (oficial)"; virou "padrão" por decisão do José: os pesos iguais são o ponto de partida neutro e a base de comparação, não "o certo", e o CRITIC também não é referência (embute mais escolhas técnicas, mede estrutura e não importância para o negócio, e mudaria a cada atualização dos dados).
 
 No `src/sensibilidade.py`, o cenário "pesos CRITIC (dados)" dá Spearman de 0,989 no Expandir (top 20: 16 mantidos; o 1º continua em 1º) e 0,986 no Converter (18 de 22 mantidos; Anápolis vai para 2º e Tubarão para 1º). A Entropia (peso pela desigualdade da distribuição) foi rejeitada: é muito sensível à transformação e mudou mais o ranking (Spearman 0,94 / 0,90; novo 1º do Converter: Goiânia).
+
+### Resultados com a base de novembro (29/12/2026, antes da troca)
+
+Mesmas regras e mesmos pesos de hoje; só a base da Anatel é a anterior.
+
+| Modo | Municípios | No ranking | Score mín. / máx. | Sub-declaração | Satélite urbano | Queda > 30% | Já com fibra |
+|---|---|---|---|---|---|---|---|
+| Expandir | 5.114 | 4.984 | 9,3 / 89,8 | 130 (fora do ranking) | 234 | 253 | 730 |
+| Converter | 456 | 456 | 13,9 / 80,4 | 0 | 0 | 3 | não se aplica |
+| Sem dados | 1 (Boa Esperança do Norte) | – | – | – | – | – | – |
+
+**Top 10 Expandir:** Chapadão do Sul/MS (89,8), Água Boa/MT (86,2), Juína/MT (85,4), Pitanga/PR (84,7), Sapezal/MT (84,6, satélite urbano), Aparecida do Taboado/MS (84,6), Santa Fé do Sul/SP (82,6), Ivinhema/MS (82,5), Bonito/MS (82,5, satélite urbano), Aquidauana/MS (82,3, satélite urbano). Perfil: cidades médias do agro (MT, MS, GO, interior de SP), com renda alta e densidade baixa.
+
+**Top 10 Converter:** Anápolis/GO (80,4), Tubarão/SC (80,3, queda −39%), Chapecó/SC (77,9), Criciúma/SC (76,9), Jaboatão dos Guararapes/PE (76,7), Fortaleza/CE (76,4), Gravataí/RS (76,1), Recife/PE (75,6), Salvador/BA (75,3), Goiânia/GO (75,1). Perfil: cidades grandes e médias com fibra da Vivo e participação baixa (ex.: Fortaleza 8,0%, Anápolis 7,0%, Tubarão 4,5%).
+
+**Alertas no topo do Expandir:** queda > 30%: 1 no top 20 (Auriflama/SP, 13º) e 5 no top 100. Satélite urbano: 6 no top 20 e 20 no top 100. Mercado já com fibra: nenhum no top 100. **No Converter:** 1 queda no top 20 (Tubarão), a mesma no top 100.
+
+**Municípios que o José conhece:** São Paulo (Converter, 245º de 456, score 48,5: maior mercado e renda alta, mas a Vivo já tem 44,8%), Itajubá (Converter, 354º, score 40,5: Vivo com 7,8%, mas densidade alta e mercado dominado pela G6) e Maria da Fé (Expandir, 1.644º de 4.984, score 55,7).
+
+**O score de um modo não é comparável com o do outro:** cada um diz quão boa é a oportunidade entre as do mesmo tipo.
+
+#### Por que o 1º colocado está lá (`python -m src.sensibilidade`)
+
+Pontos de um pilar = percentil × peso do pilar. As medianas são dos municípios no ranking.
+
+**Expandir: Chapadão do Sul/MS (score 89,8)**
+
+| Indicador | Valor | Mediana do Expandir | Percentil | Pontos |
+|---|---|---|---|---|
+| Domicílios urbanos | 10.186 | 2.207 | 0,91 | 22,8 de 25 |
+| Densidade | 7,9 | 18,3 | 0,83 | 25,0 de 30 |
+| Renda média | R$ 2.091 | R$ 1.129 | 0,96 | 28,8 de 30 |
+| HHI | 2.644 | 4.337 | 0,88 | 13,2 de 15 |
+
+É bom em todos os pilares ao mesmo tempo (nenhum abaixo de 0,83) e não tem alerta. Os acessos caíram 5% em 12 meses, longe do corte de 30%.
+
+**Converter: Anápolis/GO (score 80,4)**
+
+| Indicador | Valor | Mediana do Converter | Percentil | Pontos |
+|---|---|---|---|---|
+| Domicílios urbanos | 139.993 | 38.084 | 0,88 | 17,7 de 20 |
+| Densidade | 17,2 | 34,1 | 0,95 | 19,1 de 20 |
+| Renda média | R$ 1.723 | R$ 1.734 | 0,49 | 9,8 de 20 |
+| HHI | 1.340 | 2.336 | 0,93 | 18,7 de 20 |
+| Participação da Vivo | 7,0% | 12,3% | 0,76 | 15,2 de 20 |
+
+Cidade grande com fibra da Vivo, metade da densidade típica do Converter, mercado pulverizado e Vivo com só 7%: o perfil de conversão. A renda é mediana (o único pilar fraco), compensada pelos outros quatro. Sem alertas.
+
+#### Análise de sensibilidade (`python -m src.sensibilidade`)
+
+Cada cenário muda uma coisa só e é comparado com o score padrão de cada modo: Spearman entre os rankings (com posição média nos empates), quantos do top 20 padrão continuam e a posição do 1º colocado padrão. A linha "padrão" do script dá Spearman 1 e o top 20 inteiro: a fórmula do script reproduz a do `03_score.sql`.
+
+| Cenário | Expandir: Spearman / top 20 / pos. do 1º | Converter: Spearman / top 20 / pos. do 1º |
+|---|---|---|
+| Pesos iguais | 0,971 / 16 de 20 / 1º | já é o padrão |
+| Peso 2x: demanda | 0,945 / 16 de 20 / 1º | 0,948 / 15 de 22 / 1º |
+| Peso 2x: saturação | 0,824 / 12 de 20 / 1º | 0,915 / 15 de 22 / 1º |
+| Peso 2x: renda | 0,855 / 13 de 20 / 1º | 0,909 / 13 de 22 / 8º |
+| Peso 2x: concorrência | 0,966 / 16 de 20 / 1º | 0,962 / 18 de 22 / 2º |
+| Peso 2x: conversão | – | 0,927 / 16 de 22 / 4º |
+| Sem: demanda | 0,773 / 4 de 20 / 5º | 0,875 / 14 de 22 / 3º |
+| Sem: saturação | 0,758 / 2 de 20 / 34º | 0,883 / 10 de 22 / 22º |
+| Sem: renda | 0,728 / 1 de 20 / 44º | 0,888 / 11 de 22 / 6º |
+| Sem: concorrência | 0,930 / 11 de 20 / 1º | 0,876 / 13 de 22 / 3º |
+| Sem: conversão | – | 0,868 / 11 de 22 / 5º |
+| Renda mediana em vez de média | 0,990 / 14 de 20 / 1º | 0,983 / 15 de 22 / 2º |
+| Pesos CRITIC | 0,983 / 17 de 20 / 1º | 0,986 / 18 de 22 / 2º |
+
+(O top 20 do Converter tem 22 municípios por causa de empates no score.)
+
+**Conclusões:**
+
+1. **A ordem geral aguenta mudanças de peso:** com um peso dobrado, o Spearman fica entre 0,82 e 0,97. Sem um pilar inteiro, cai para 0,73 a 0,93.
+2. **O topo muda mais.** Com peso dobrado, saem de 4 a 8 dos 20 primeiros do Expandir, e o 1º continua em 1º. Sem demanda, saturação ou renda, ficam só 1 a 4: quem chega ao topo é bom em todos os pilares ao mesmo tempo.
+3. **Renda média ou mediana:** a ordem geral quase não muda, mas 6 dos 20 primeiros do Expandir trocam. Saem Bonito, Pilar do Sul, Camapuã, Santa Helena de Goiás, Piraí e Hidrolândia, que ficariam entre o 23º e o 49º lugar.
+4. **Spearman alto, sozinho, não prova que os pesos estão certos.** Renda e saturação puxam em sentidos opostos, e parte da estabilidade vem daí (seção 15).
+5. **O top 20 deve ser lido como lista de candidatos fortes, não como ordem exata.** Por isso o app tem pesos ajustáveis.
+
+#### Somas mensais da versão de novembro
+
+956.898 linhas, até setembro de 2026.
+
+| Mês | Soma no `_Colunas` | Arquivo Total | Diferença |
+|---|---|---|---|
+| jan | 55.819.989 | 55.845.849 | −25.860 |
+| fev | 56.429.992 | 56.456.202 | −26.210 |
+| mar | 56.955.213 | 56.981.463 | −26.250 |
+| abr | 57.390.270 | 57.390.270 | 0 |
+| mai | 57.994.516 | 57.994.516 | 0 |
+| jun | 58.431.609 | 58.431.609 | 0 |
+| jul | 58.606.972 | 58.606.972 | 0 |
+| **ago** | **58.701.490** | **58.701.490** | **0** |
+| set | 58.243.922 | 58.243.922 | 0 |
