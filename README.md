@@ -332,7 +332,7 @@ A IA utilizada foi principalmente o **Claude Code**, usado como par de programa�
 
 - **Mediana que deixava passar um pico.** A primeira versão da mediana de 3 meses ignorava os meses não enviados, e um provedor que só declarou em agosto passava com o valor inteiro. Pego na conferência dos resultados: em Marco/CE, a regra "mês não enviado = 0" levou os acessos de 21.519 para 6.259. A Anatel depois revisou os dados: na versão de 30/11/2026, julho aparece com 21.506 acessos, agosto deixou de ser um pico isolado e a mediana volta a 21.514. A regra estava certa para o dado da época, e o caso mostra que a base muda depois de publicada.
 - **Nulo que virava zero.** A função `greatest` do SQL ignora valores nulos, e um município sem dado do Censo apareceria com "0 domicílios sem banda larga" em vez de "sem dado". Pego numa consulta de teste e corrigido com uma condição explícita.
-- **Código que só rodava numa versão mais nova do Python.** Duas vezes a IA escreveu um recurso do Python 3.12 num projeto que exige rodar no 3.11. Pego na revisão e reescrito de forma compatível.
+- **Código que só rodava numa versão mais nova do Python.** Duas vezes a IA escreveu um recurso do Python 3.12 num projeto que exige rodar no 3.11. Pego na revisão e reescrito de forma compatível. Um terceiro caso, no app, passou pela revisão: o app não abria no 3.11. Só apareceu numa auditoria posterior, ao compilar os arquivos nessa versão, e foi corrigido.
 
 ---
 

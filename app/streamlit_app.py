@@ -705,10 +705,12 @@ def desenhar_pagina() -> None:
             if pd.isna(por_100_dom):
                 leitura_dom = None
             else:
+                contratos = br(f"{selecionado['acessos_pf']:,.0f}")
+                domicilios = br(f"{selecionado['domicilios_total']:,.0f}")
                 ajuda_densidade += (
                     "\n\nA linha de baixo olha as casas: "
-                    f"{br(f'{selecionado['acessos_pf']:,.0f}')} contratos de pessoa física ÷ "
-                    f"{br(f'{selecionado['domicilios_total']:,.0f}')} domicílios (Censo 2022) × 100 = "
+                    f"{contratos} contratos de pessoa física ÷ "
+                    f"{domicilios} domicílios (Censo 2022) × 100 = "
                     f"{br(f'{por_100_dom:.1f}')} contratos para cada 100 domicílios."
                 )
                 if por_100_dom >= 100:
