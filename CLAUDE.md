@@ -91,19 +91,19 @@ Se um link mudar, procure o arquivo atual na página de dados abertos da fonte e
 Alertas na ficha:
 
 - **Município urbano + % via satélite alta = possível demanda reprimida.**
-- **Densidade muito baixa = possível sub-declaração** (provedores que não declaram à Anatel; o município pode subir no Expandir pelo motivo errado).
-- **Queda forte em 12 meses = conferir antes de acreditar na oportunidade** (provedor que fechou ou que parou de declarar; a densidade cai e o município sobe no score).
+- **Densidade muito baixa = possível sub-declaração** (provedores que não declaram à Anatel). No Expandir, tira o município do ranking: menos de 1 acesso por 100 habitantes ou menos de 10% da mediana do estado.
+- **Queda forte em 12 meses = conferir antes de acreditar na oportunidade** (provedor que fechou ou que parou de declarar; a densidade cai). No Expandir, o score usa a maior densidade entre hoje e 12 meses antes (`densidade_score`).
 - **Mercado já com fibra = crescer aqui é tirar clientes de concorrentes** (só no Expandir: >= 80% dos acessos por fibra e contratos de Pessoa Física para >= 80% dos domicílios; o score pode ser alto pelos outros pilares).
 
-Os alertas marcam, não excluem; os cortes ficam na CTE `regras` do `sql/03_score.sql`.
+Os alertas marcam, não excluem, menos a sub-declaração no Expandir; os cortes ficam na CTE `regras` do `sql/03_score.sql`.
 
 ## Score
 
 - Cada indicador vira **percentil** (0–1) **dentro do seu modo**, para que outliers não distorçam e para que o Converter (cidades maiores) não seja comparado com o Expandir. O score de um modo não é comparável com o do outro.
 - Sentido: mais domicílios urbanos, menos densidade, mais renda e HHI menor são melhores nos dois modos. No Converter entra um quinto pilar, o **espaço de conversão** (participação da Vivo menor é melhor). A presença da Vivo pesa de forma oposta nos dois modos porque define quem está em cada um.
-- Score = média dos percentis × 100.
-- **Começar com pesos iguais entre os pilares.** Depois fazer **análise de sensibilidade**: comparar rankings com pesos diferentes usando correlação de Spearman e documentar o resultado.
-- O score padrão usa pesos iguais (no app, "Iguais (padrão)": ponto de partida neutro, não "o certo"). O app oferece também **pesos definidos pelos dados (método CRITIC**, `src/pesos.py`): pesa mais o pilar que varia mais e repete menos os outros. Não há alvo público para "aprender" pesos com um modelo: o teste está em `docs/notas_dados.md`, seção 14.
+- Score = média ponderada dos percentis × 100. **Expandir: demanda 25%, saturação 30%, renda 30%, concorrência 15%. Converter: 20% por pilar.** O porquê está em `docs/notas_dados.md`, seção 15. Os pesos do Expandir aparecem em 4 lugares, que mudam juntos: `sql/03_score.sql`, `src/checks.py`, `src/sensibilidade.py` e `app/streamlit_app.py`.
+- **Análise de sensibilidade** (`src/sensibilidade.py`): compara o ranking padrão com outros pesos (Spearman, top 20 mantido, posição do 1º). Spearman alto não prova que os pesos estão certos.
+- O app oferece também **pesos iguais**, **definidos pelos dados (método CRITIC**, `src/pesos.py`: pesa mais o pilar que varia mais e repete menos os outros) e personalizados. Não há alvo público para "aprender" pesos com um modelo: o teste está em `docs/notas_dados.md`, seção 14.
 - Nada de caixa-preta no MVP: cada ponto do score precisa ser explicável.
 
 ## Checagens de qualidade (src/checks.py)
