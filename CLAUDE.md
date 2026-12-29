@@ -7,7 +7,7 @@ Responder, com dados públicos, a uma pergunta de negócio de uma operadora como
 
 Contexto: a fibra da Vivo alcança 32,4 mi de casas e tem 8,4 mi de clientes (take-up de ~26%, Telefônica Brasil 3T26).
 
-O app tem **dois modos de decisão**, porque a presença da Vivo e a concorrência pesam de formas opostas em cada um:
+O app tem **dois modos de decisão**, porque a presença da Vivo pesa de formas opostas em cada um (a concorrência não: HHI menor é melhor nos dois):
 
 - **Expandir:** espaço para crescer, pouca presença da Vivo, mercado pouco dominado. São os municípios onde a Vivo **não tem rede de fibra** (mesmo que tenha algum cabo metálico legado).
 - **Converter:** a Vivo já tem **rede de fibra** no município (>= 100 acessos de fibra da Vivo: 456 municípios), mas a participação ainda é baixa.
@@ -46,6 +46,8 @@ radar-conectividade/
 │   └── requirements.txt  # só as dependências do app (o Streamlit Cloud instala este)
 ├── .streamlit/
 │   └── config.toml   # app no ar: tema escuro fixo com acento violeta; esconde detalhes de erro e opções de desenvolvedor
+├── docs/
+│   └── notas_dados.md    # estado atual, decisões, medidas e histórico (resultado trocado vai para a seção 16)
 ├── README.md         # em português, com resumo em inglês
 ├── requirements.txt
 ├── .gitignore
@@ -71,7 +73,7 @@ Se um link mudar, procure o arquivo atual na página de dados abertos da fonte e
 
 - O campo de densidade da Anatel diz "por 100 domicílios", mas os números batem com "por 100 habitantes": **recalcular a densidade** com a população do IBGE. A densidade deste projeto é **por 100 habitantes**; a oficial da Anatel é por 100 domicílios (`Densidades.pdf`). Não comparar as duas diretamente e explicar isso no README.
 - Parte da série de densidade vem sem código IBGE: usar sempre o código dos arquivos de acessos.
-- "OUTROS" é um valor de `Grupo Econômico` que reúne ~12 mil CNPJs (40% dos acessos), **inclusive a Starlink**: nunca tratá-lo como um concorrente único. Cada linha mantém o CNPJ real, que é a chave confiável. No HHI, a proposta é usar o CNPJ como concorrente dentro de "OUTROS" (decidir na Etapa 4).
+- "OUTROS" é um valor de `Grupo Econômico` que reúne ~12 mil CNPJs (40% dos acessos), **inclusive a Starlink**: nunca tratá-lo como um concorrente único. Cada linha mantém o CNPJ real, que é a chave confiável. No HHI, cada CNPJ dentro de "OUTROS" é um concorrente.
 - Acesso ≠ cobertura: os dados mostram contratos, não onde a rede chega.
 - Boa Esperança do Norte/MT (5101837, criado em 2025) está na população 2026 e na Anatel 2026 (5.571 municípios nas duas, 100% de cruzamento), mas **não existe no Censo 2022 nem na Anatel 2025**: fica sem domicílios, renda e crescimento.
 - O último mês publicado pela Anatel costuma estar **incompleto** (provedores pequenos enviam com atraso), e meses isolados têm picos e vales de envio. Os acessos são a **mediana de 3 meses** por provedor e município, em torno do mês de referência registrado em `docs/notas_dados.md` (janela jul–set/2026, centro agosto; mês não enviado = 0), não automaticamente o último mês disponível.
@@ -80,13 +82,13 @@ Se um link mudar, procure o arquivo atual na página de dados abertos da fonte e
 | Pilar | Indicador | Cálculo |
 |---|---|---|
 | Demanda | Domicílios urbanos | Censo 2022 |
-| Saturação | Densidade | acessos ÷ população × 100 |
+| Saturação | Densidade (`densidade_score`) | acessos ÷ população × 100; no Expandir com queda de mais de 30%, a maior entre hoje e 12 meses antes |
 | Poder aquisitivo | Renda domiciliar per capita (média) | Censo 2022 (não usar PIB per capita como renda) |
 | Concorrência | HHI | soma dos quadrados das participações (em %) por município, 0–10.000 |
-| Apoio (Converter) | Participação da Vivo | acessos do grupo Telefônica ÷ acessos totais |
+| Espaço de conversão (só no Converter) | Participação da Vivo | acessos do grupo Telefônica ÷ acessos totais |
 | Apoio (ficha) | Domicílios sem banda larga | domicílios − acessos de Pessoa Física (piso em 0) |
 | Apoio (ficha) | % via satélite | acessos de satélite ÷ acessos totais |
-| Apoio (ficha) | Crescimento 12 meses | variação de acessos entre o mês de referência e 12 meses antes, ligados pela data (sem `LAG`) |
+| Apoio (ficha e alerta de queda) | Crescimento 12 meses | variação de acessos entre o mês de referência e 12 meses antes, ligados pela data (sem `LAG`) |
 
 Alertas na ficha:
 
@@ -112,6 +114,8 @@ Os alertas marcam, não excluem, menos a sub-declaração no Expandir; os cortes
 - Código IBGE sem nulos e único na gold
 - Participações de mercado entre 0 e 1 e somando ~1 por município
 - Densidades plausíveis (sem negativos; investigar valores extremos)
+- Score igual à média ponderada com os pesos de cada modo, sub-declaração do Expandir fora do ranking e `densidade_score` seguindo a regra
+- São 42 no total; a lista com o porquê está em `docs/notas_dados.md`, seção 10
 
 ## Escopo
 

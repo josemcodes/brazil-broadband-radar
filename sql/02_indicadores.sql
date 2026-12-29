@@ -155,13 +155,13 @@ SELECT
     co.n_concorrentes,
     co.hhi,                                                                -- 0 a 10.000
     ac.acessos_12m_antes,
-    am.acessos / NULLIF(ac.acessos_12m_antes, 0) - 1    AS crescimento_12m,  -- só na ficha, fora do score
+    am.acessos / NULLIF(ac.acessos_12m_antes, 0) - 1    AS crescimento_12m,  -- ficha e alerta de queda (03_score.sql)
     -- Censo 2022 (NULL para Boa Esperança do Norte, criado em 2025).
     dom.domicilios_total,
     dom.domicilios_urbanos,
     dom.domicilios_rurais / NULLIF(dom.domicilios_total, 0) AS part_rural,  -- 0 a 1
     ren.renda_pc_media,     -- vai para o score
-    ren.renda_pc_mediana,   -- só para a ficha
+    ren.renda_pc_mediana,   -- só para a análise de sensibilidade
     -- Domicílios (2022) − acessos de Pessoa Física (2026), com piso 0. O CASE evita
     -- que greatest(NULL, 0) transforme "sem dado" em 0.
     CASE WHEN dom.domicilios_total IS NULL THEN NULL

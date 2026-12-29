@@ -319,7 +319,7 @@ CHECAGENS_INDICADORES = [
     ),
     Checagem(
         nome="indicadores: domicílios sem banda larga entre 0 e o total de domicílios",
-        porque="é o indicador de demanda; fora disso, o piso em 0 ou o CASE falharam",
+        porque="aparece na ficha (casas a conquistar); fora disso, o piso em 0 ou o CASE falharam",
         sql="""
             SELECT cod_ibge, nome_municipio, domicilios_total, acessos_pf, domicilios_sem_bl
             FROM indicadores
@@ -464,7 +464,7 @@ CHECAGENS_SCORE = [
     ),
     Checagem(
         nome="score: percentis entre 0 e 1, NULL só onde devem ser",
-        porque="o score é a média dos percentis; um percentil fora de 0-1 ou faltando muda a nota",
+        porque="o score é a média ponderada dos percentis; um percentil fora de 0-1 ou faltando muda a nota",
         sql=f"""
             SELECT cod_ibge, nome_municipio, modo, p_demanda, p_saturacao, p_renda,
                    p_concorrencia, p_espaco_conversao

@@ -3,7 +3,8 @@
 Uso: python -m src.pesos, depois do build. Não muda o score padrão
 (Expandir: 25/30/30/15; Converter: 20% por pilar).
 peso = desvio-padrão × soma de (1 − correlação com os outros): pesa mais o pilar
-que varia mais e repete menos os outros. Por que não um modelo: notas, seção 14.
+que varia mais e repete menos os outros. Usa todos os municípios de cada modo, inclusive
+os fora do ranking, e a densidade de hoje. Por que não um modelo: notas, seção 14.
 """
 
 import json

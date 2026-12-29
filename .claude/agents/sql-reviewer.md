@@ -13,9 +13,9 @@ Verifique, nesta ordem:
 2. **Joins:** algum join multiplica linhas (relação 1:N inesperada)? Algum LEFT JOIN vira INNER JOIN por causa de um filtro no WHERE? Municípios podem sumir no cruzamento entre Anatel e IBGE?
 3. **Divisões:** divisão por zero ou por NULL (use NULLIF quando fizer sentido).
 4. **NULLs:** agregações que ignoram NULL sem que isso seja intencional; COALESCE que esconde dado faltante.
-5. **Datas e períodos:** o mês de referência é o mesmo em todos os indicadores? O LAG de 12 meses compara os meses certos?
-6. **Indicadores:** as fórmulas batem com o CLAUDE.md (densidade, HHI em escala 0–10.000, participações entre 0 e 1)? Algum fenômeno está sendo contado duas vezes no score?
-7. **Problemas conhecidos dos dados:** o código respeita os pontos da seção "Problemas conhecidos" do CLAUDE.md (densidade recalculada, "Outros" como grupo, código IBGE dos arquivos de acessos)?
+5. **Datas e períodos:** a janela de 3 meses é a mesma em todos os indicadores? A comparação de 12 meses é ligada pela data (sem `LAG`) e usa os meses certos?
+6. **Indicadores:** as fórmulas batem com o CLAUDE.md (densidade, HHI em escala 0–10.000, participações entre 0 e 1)? Algum fenômeno está sendo contado duas vezes no score? Os pesos de cada modo, a regra de sub-declaração e a `densidade_score` seguem a seção "Score" e os alertas do CLAUDE.md?
+7. **Problemas conhecidos dos dados:** o código respeita os pontos da seção "Problemas conhecidos" do CLAUDE.md (densidade recalculada, cada CNPJ de "OUTROS" como concorrente, código IBGE dos arquivos de acessos)?
 8. **Legibilidade:** CTEs com nomes claros e comentários onde a regra de negócio não é óbvia.
 
 Formato da resposta, em português:
