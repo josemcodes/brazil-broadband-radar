@@ -1,6 +1,7 @@
 """Pesos definidos pelos dados (CRITIC), gravados em data/gold/pesos_critic.json.
 
-Uso: python -m src.pesos, depois do build. Não muda o score padrão (pesos iguais).
+Uso: python -m src.pesos, depois do build. Não muda o score padrão
+(Expandir: 25/30/30/15; Converter: 20% por pilar).
 peso = desvio-padrão × soma de (1 − correlação com os outros): pesa mais o pilar
 que varia mais e repete menos os outros. Por que não um modelo: notas, seção 14.
 """

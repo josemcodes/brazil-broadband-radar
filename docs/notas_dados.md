@@ -45,7 +45,7 @@ As decisões sobre fibra, tipo de produto e `TELEFONICA GLOBAL SOLUTIONS` são *
 - **Cidades de praia: hipótese descartada como fator** (alerta 10).
 - **Percentil calculado dentro de cada modo** (`PARTITION BY modo`): a mediana de domicílios urbanos é 38.084 no Converter e 2.185 no Expandir; misturar os dois distorceria a nota. Por isso o score de um modo não é comparável com o do outro.
 - **Concorrência: HHI menor = melhor nos dois modos.** O CLAUDE.md diz que presença da Vivo e concorrência "pesam de formas opostas"; a presença segue isso (ausência no Expandir, presença com participação baixa no Converter), mas não houve bom motivo para inverter o HHI: mercado pulverizado é mais fácil tanto para entrar quanto para ganhar clientes.
-- **Score = média dos percentis × 100**, pesos iguais (4 × 25% no Expandir; 5 × 20% no Converter, com o espaço de conversão = participação da Vivo menor é melhor). O app recalcula com outros pesos a partir dos percentis.
+- **Score = média dos percentis × 100**, pesos iguais (4 × 25% no Expandir; 5 × 20% no Converter, com o espaço de conversão = participação da Vivo menor é melhor). O app recalcula com outros pesos a partir dos percentis. *Pesos do Expandir atualizados em 29/12/2026: seção 15.*
 - **Município sem algum indicador fica 'Sem dados' e sem score** (só Boa Esperança do Norte).
 - **Três alertas, que marcam e não excluem** (cortes na CTE `regras` do `03_score.sql`): sub-declaração = densidade < 1; satélite urbano = satélite >= 20% dos acessos e rural < 30% dos domicílios (mediana de satélite: 2,8%; de rural: 28,6%); queda forte = crescimento em 12 meses < −30%. Os cortes são de bom senso, escolhidos pela distribuição, não de fonte oficial. O satélite alto em município urbano é **oportunidade** (demanda reprimida), não algo a evitar: no rural, o satélite é natural; no urbano, sugere falta de rede fixa.
 
@@ -353,6 +353,8 @@ Pesos iguais são uma escolha consciente: sem evidência de que um pilar importa
 
 ## 13. App e malha municipal (Etapa 7)
 
+*Registro da época. Os pesos padrão do app mudaram em 29/12/2026: seção 15.*
+
 ### Malha municipal (`src/malha.py` → `data/gold/malha_municipios.geojson`)
 
 | Decisão | Motivo |
@@ -432,6 +434,8 @@ Testes: o `AppTest` percorreu 13 situações depois de cada passo (os dois modos
 
 ## 14. Pesos definidos pelos dados (CRITIC)
 
+*Registro da época, quando o padrão eram os pesos iguais. O padrão mudou em 29/12/2026: seção 15.*
+
 Pedido do José (28/11/2026): uma opção no app com pesos definidos pelos dados, em vez de só pesos iguais ou escolhidos à mão. Implementado em `src/pesos.py` → `data/gold/pesos_critic.json`; no app, o seletor "Conjunto de pesos: Iguais (padrão) / Definidos pelos dados (CRITIC) / Personalizados". O rótulo era "Iguais (oficial)"; virou "padrão" por decisão do José: os pesos iguais são o ponto de partida neutro e a base de comparação, não "o certo", e o CRITIC também não é referência (embute mais escolhas técnicas, mede estrutura e não importância para o negócio, e mudaria a cada atualização dos dados).
 
 ### Natureza de cada indicador (Expandir / Converter)
@@ -500,6 +504,8 @@ Peso igual não é influência igual. Influência = peso × covariância do pila
 | Saturação | 8% | 15% |
 | Renda | 16% | 24% |
 | Concorrência | 40% | 21% |
+
+A coluna dos pesos iguais foi medida antes do tratamento do dado suspeito. Com ele, seria 37% / 7% / 16% / 40%.
 
 Renda e saturação se anulam em parte (correlação de −0,60 entre os percentis). A concorrência anda junto com a demanda e com a renda, e por isso pesava mais do que o seu 25%. O teste em lotes de cerca de 730 municípios manteve os mesmos pesos.
 

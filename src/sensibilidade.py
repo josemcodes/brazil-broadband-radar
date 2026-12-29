@@ -25,7 +25,7 @@ PILARES = {
     "conversao": "p_espaco_conversao",
 }
 PESOS_IGUAIS = {pilar: 1.0 for pilar in PILARES}
-# Os mesmos pesos do 03_score.sql. No Converter, o padrão são os pesos iguais.
+# Os mesmos pesos do 03_score.sql. No Converter, o padrão é 20% por pilar.
 PESOS_PADRAO = {
     "Expandir": {"demanda": 0.25, "saturacao": 0.30, "renda": 0.30, "concorrencia": 0.15, "conversao": 0.0},
     "Converter": PESOS_IGUAIS,

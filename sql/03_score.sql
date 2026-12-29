@@ -78,7 +78,7 @@ percentis AS (
 ),
 
 -- Passo 4: score = média ponderada dos percentis × 100. Expandir: 25/30/30/15 (notas,
--- seção 15). Converter: pesos iguais. A fórmula vem da coluna modo, para um percentil
+-- seção 15). Converter: 20% por pilar. A fórmula vem da coluna modo, para um percentil
 -- NULL não trocá-la em silêncio.
 scores AS (
     SELECT

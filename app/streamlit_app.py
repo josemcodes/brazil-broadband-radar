@@ -55,7 +55,8 @@ AJUDA_PILAR = {
     ),
     "saturacao": (
         "Quanto falta conectar: acessos de banda larga por 100 habitantes. "
-        "Densidade baixa = mais gente sem internet fixa = melhor."
+        "Densidade baixa = mais gente sem internet fixa = melhor. No Expandir, se os acessos caíram "
+        "mais de 30% em 12 meses, vale a maior densidade entre hoje e 12 meses antes."
     ),
     "renda": (
         "Quem pode pagar: renda domiciliar per capita média (Censo 2022). "
@@ -144,7 +145,7 @@ def recalcular_score(df: pd.DataFrame, modo: str, pesos: dict[str, float]) -> pd
 
 PESO_PADRAO = 1.0
 # Pesos recomendados do Expandir: 25%, 30%, 30% e 15% (os do 03_score.sql), na escala em
-# que 1,00 é o peso igual. No Converter, os recomendados são os iguais.
+# que a média dos pesos é 1,00. No Converter, 1,00 em todos (20% por pilar).
 PESOS_RECOMENDADOS = {
     "Expandir": {"demanda": 1.0, "saturacao": 1.2, "renda": 1.2, "concorrencia": 0.6},
 }
@@ -174,7 +175,7 @@ def carregar_pesos_critic(versao: int | None) -> dict | None:
 
 
 def pesos_do_conjunto(conjunto: str, modo: str) -> dict[str, float]:
-    """Valores dos controles para um conjunto (1,00 = peso igual).
+    """Valores dos controles para um conjunto (a média dos pesos é 1,00).
 
     Os pesos CRITIC (que somam 1) são multiplicados pelo número de pilares.
     """
@@ -357,7 +358,7 @@ def resumo_municipio(linha: pd.Series, modo: str, pesos: dict[str, float], do_mo
                       "deixam o município na metade de baixo do modo.")
     elif not metade_de_cima:
         partes.append("**Leitura:** o município está na metade de baixo do modo: não é uma das "
-                      "oportunidades fortes com os pesos atuais.")
+                      "oportunidades fortes com os pesos escolhidos.")
 
     if texto_alertas(linha):
         partes.append("Confira os alertas acima antes de agir.")
@@ -419,20 +420,24 @@ def desenhar_pagina() -> None:
         conjunto = st.radio(
             "Conjunto de pesos", conjuntos, key="conjunto_pesos",
             help=(
-                "**Recomendados (padrão):** no Expandir, demanda 25%, saturação 30%, poder aquisitivo "
-                "30% e concorrência 15%. Com pesos iguais, a concorrência decidia 40% da ordem e a "
-                "saturação, só 8%. No Converter, os testes não mostraram ganho claro, e os pesos "
-                "continuam iguais.\n\n"
-                "**Iguais:** todos os pilares pesam o mesmo, sem supor que um importa mais.\n\n"
+                "**Recomendados (padrão):** os pesos que o estudo adota.\n\n"
+                "- **Expandir:** demanda 25%, saturação 30%, poder aquisitivo 30% e concorrência 15%. "
+                "Saturação e renda pesam mais porque uma anula parte da outra: cidade mais rica costuma "
+                "ser mais conectada. A concorrência pesa menos porque anda junto com a demanda: cidade "
+                "maior costuma ter o mercado mais dividido.\n"
+                "- **Converter:** 20% em cada um dos cinco pilares.\n\n"
+                "**Iguais:** o mesmo peso em todos os pilares, para comparar. No Converter, dá o mesmo "
+                "resultado que os recomendados.\n\n"
                 "**Definidos pelos dados (CRITIC):** uma ponderação **estrutural**, calculada só a "
                 "partir de como os indicadores se distribuem entre os municípios. Pesa mais o pilar "
                 "que combina duas coisas: **dispersão** (varia mais, então ajuda a separar os "
                 "municípios) e **não redundância** (repete pouco os outros pilares, então traz "
                 "informação nova).\n\n"
-                "**Não é um modelo preditivo:** não prevê demanda, crescimento nem conversão de "
-                "clientes, e não diz qual pilar \"importa mais\" para o negócio. Não há, nos dados "
-                "públicos, um resultado observado que permita treinar um modelo assim.\n\n"
-                "**Personalizados:** mexer em qualquer peso abaixo leva para cá."
+                "**Personalizados:** mexer em qualquer peso abaixo leva para cá. O que vale é a proporção "
+                "entre os pesos: 1,00 / 1,20 / 1,20 / 0,60 é o mesmo que 25% / 30% / 30% / 15%.\n\n"
+                "**Nenhum conjunto é um modelo preditivo:** eles não preveem demanda, crescimento nem "
+                "conversão de clientes, e não medem o que dá lucro. Não há, nos dados públicos, um "
+                "resultado observado que permita treinar um modelo assim."
             ),
         )
         if not tem_critic:
@@ -550,7 +555,8 @@ def desenhar_pagina() -> None:
             st.warning(
                 f"**{escolha} está fora do ranking.** São só {densidade} acessos "
                 "por 100 habitantes, tão pouco que deve haver provedores sem declarar à Anatel. Com esse "
-                "dado, o espaço para crescer pareceria maior do que é.",
+                "dado, o espaço para crescer pareceria maior do que é. Ficam de fora os municípios com menos "
+                "de 1 acesso por 100 habitantes ou menos de 10% da mediana do estado.",
                 icon="⚠️",
             )
         else:
@@ -597,7 +603,7 @@ def desenhar_pagina() -> None:
             column_config={
                 "posicao_app": st.column_config.NumberColumn(
                     "Posição", width=70,
-                    help="Posição entre todos os municípios do modo no Brasil (1 = melhor), mesmo com o filtro de UF.",
+                    help="Posição entre os municípios do modo com score, no Brasil todo (1 = melhor), mesmo com o filtro de UF.",
                 ),
                 "nome_municipio": st.column_config.TextColumn("Município", width=200),
                 "uf": st.column_config.TextColumn("UF", width=50),
@@ -610,7 +616,7 @@ def desenhar_pagina() -> None:
                 "alertas": st.column_config.TextColumn(
                     "Alertas (conferir antes de agir)", width=260,
                     help="⚠️ Queda forte em 12 meses: a densidade baixa pode ser falha de envio dos "
-                    "provedores. 🛰️ Satélite em área urbana: possível demanda reprimida. "
+                    "provedores; no Expandir, o score já desconta isso. 🛰️ Satélite em área urbana: possível demanda reprimida. "
                     "ℹ️ Mercado já com fibra: crescer aqui é tirar clientes de concorrentes. "
                     "Explicação completa logo abaixo da tabela.",
                 ),
@@ -629,7 +635,7 @@ def desenhar_pagina() -> None:
         # Só os municípios do modo (e da UF); choropleth_map (WebGL) aguenta milhares de contornos.
         st.subheader(":material/map: Score Map", help=(
             "Cada município é pintado pela faixa de score do modo escolhido: quanto mais escuro o "
-            "roxo, maior a oportunidade (0–35 fraco, 35–60 regular, 60–80 bom, 80–100 ótimo). Só aparecem os municípios do modo (e da UF, se filtrada). Passe o mouse "
+            "roxo, maior a oportunidade (0–35 fraco, 35–60 regular, 60–80 bom, 80–100 ótimo). Só aparecem os municípios do modo que têm score (e da UF, se filtrada). Passe o mouse "
             "para ver o nome, a posição e o score."
         ))
         if GOLD_MALHA.exists():

@@ -24,7 +24,7 @@ A resposta muda conforme a presença da operadora de referência no município, 
 
 | Modo | Municípios | Pergunta |
 |---|---|---|
-| **Expandir** | 5.114, onde a Vivo **não tem rede de fibra** | Onde vale a pena chegar? |
+| **Expandir** | 5.114, onde a Vivo **não tem rede de fibra** (4.984 no ranking) | Onde vale a pena chegar? |
 | **Converter** | 456, onde a Vivo **já tem rede de fibra** (100 ou mais acessos de fibra) | Onde dá para ganhar mais clientes com a rede que já existe? |
 
 Um município (Boa Esperança do Norte/MT, criado em 2025) fica sem score, porque não existe no Censo 2022.
@@ -38,7 +38,7 @@ Tudo é feito com **dados públicos e agregados por município**: nenhum dado pe
 - **Ranking** dos municípios do modo escolhido, com o score de 0 a 100 e os alertas de cada um.
 - **Score Map** (mapa coroplético), ao lado do ranking, colorido pelo score em 4 faixas, fraco (0–35), regular (35–60), bom (60–80) e ótimo (80–100), do lavanda claro ao roxo profundo, com filtro por UF.
 - **Pesos ajustáveis:** quatro conjuntos de pesos: **recomendados** (o padrão), **iguais**, **definidos pelos dados** (método CRITIC) ou **personalizados**, com cada pilar de 0 a 5 (com duas casas decimais). Ao mudar, ranking e mapa se refazem na hora.
-- **Busca** em qualquer um dos 5.571 municípios. Se o município estiver no outro modo ou fora da UF filtrada, o app explica e leva até ele. Clicar num município do ranking ou do mapa faz o mesmo que buscá-lo.
+- **Busca** em qualquer um dos 5.571 municípios. Se o município estiver no outro modo ou fora da UF filtrada, o app explica e leva até ele; se estiver fora do ranking, explica por quê. Clicar num município do ranking ou do mapa faz o mesmo que buscá-lo.
 - **Ficha do município:** os indicadores e **de onde vem cada ponto do score**, pilar por pilar, com a mediana do modo para comparar.
 - **Explicações no próprio app:** os modos, os pesos e as colunas do ranking têm um ícone "?" com o que cada um significa, e os alertas têm uma legenda.
 
@@ -81,14 +81,14 @@ Mercado grande, rede da Vivo já instalada, pouca participação e nenhum concor
 
 **Chapadão do Sul/MS, 1º do Expandir (score 89,8)**, é bom em todos os pilares ao mesmo tempo (nenhum abaixo do percentil 0,83): 10.186 domicílios urbanos, 7,9 acessos por 100 habitantes, renda de R$ 2.091 e HHI de 2.644.
 
-**Um 1º lugar que era falha de dado.** Até a versão anterior, o 1º do Expandir era **São Luís de Montes Belos/GO**. Os acessos de lá caíram 73% em 12 meses, e a densidade baixa contava como espaço para crescer. Só que a queda aconteceu de um mês para o outro, em outubro de 2025, e quase o mesmo número de acessos apareceu nesse mês em duas cidades próximas (Firminópolis e Fazenda Nova): tudo indica uma mudança na declaração, não clientes perdidos. Agora o score usa a densidade de antes da queda (25,8 por 100 habitantes, e não 7,1), e o município fica em 88º.
+**Por que o score trata quedas bruscas.** Em **São Luís de Montes Belos/GO**, os acessos caíram 73% em 12 meses, e a densidade baixa pareceria espaço para crescer. Só que a queda aconteceu de um mês para o outro, em outubro de 2025, e quase o mesmo número de acessos apareceu nesse mês em duas cidades próximas (Firminópolis e Fazenda Nova): tudo indica uma mudança na declaração, não clientes perdidos. Por isso, o score usa a densidade de antes da queda (25,8 por 100 habitantes, e não 7,1), e o município fica em 88º.
 
 ### O ranking depende dos pesos?
 
 A ordem geral depende pouco. O topo depende mais. Uma análise de sensibilidade (`python -m src.sensibilidade`) comparou o ranking padrão de cada modo com cenários de pesos iguais, de peso dobrado, sem um pilar e com a renda mediana no lugar da média:
 
 - **Dobrar o peso de um pilar mantém a ordem geral** (Spearman de 0,82 a 0,97), mas troca de 4 a 9 nomes do top 20. O 1º do Expandir continua em 1º em todos esses cenários.
-- **Trocar os pesos recomendados pelos iguais muda 4 dos 20 primeiros do Expandir** (Spearman de 0,971). Parte dessa calma vem dos próprios dados: renda e saturação puxam em sentidos opostos (correlação de −0,60), e o que um pilar soma o outro tira. Spearman alto, sozinho, não prova que os pesos estão certos.
+- **Com pesos iguais, 16 dos 20 primeiros do Expandir seriam os mesmos** (Spearman de 0,971). Parte dessa estabilidade vem dos próprios dados: renda e saturação puxam em sentidos opostos (correlação de −0,60), e o que um pilar soma o outro tira. Spearman alto, sozinho, não prova que os pesos estão certos.
 - **Tirar um pilar renova o topo:** no Expandir, sobram de 1 a 11 dos 20 primeiros (Spearman de 0,73 a 0,93). Cada pilar traz uma informação que os outros não têm.
 - **Renda média ou mediana quase não muda a ordem geral** (Spearman de 0,990 e 0,983).
 - **Os pesos definidos pelos dados (CRITIC) dão um ranking parecido** (Spearman de 0,983 e 0,986): no Expandir o 1º continua em 1º; no Converter, Tubarão passa Anápolis.
@@ -139,7 +139,7 @@ Cada pilar mede uma coisa só, para que o tamanho do município e a falta de int
 
 ### Score
 
-1. Cada indicador vira **percentil** (de 0 a 1) **dentro do seu modo**, já no sentido em que 1 é a melhor oportunidade. O percentil põe reais, HHI e acessos por habitante na mesma escala e impede que valores extremos distorçam a nota. Dentro do modo porque a mediana de domicílios urbanos é 38.084 no Converter e 2.185 no Expandir.
+1. Cada indicador vira **percentil** (de 0 a 1) **dentro do seu modo**, já no sentido em que 1 é a melhor oportunidade. O percentil põe reais, HHI e acessos por habitante na mesma escala e impede que valores extremos distorçam a nota. Dentro do modo porque a mediana de domicílios urbanos é 38.084 no Converter e 2.207 no Expandir.
 2. **Score = média ponderada dos percentis × 100.** No Expandir, demanda 25%, saturação 30%, poder aquisitivo 30% e concorrência 15%; no Converter, 20% por pilar. No app, os pesos são ajustáveis.
 3. **Dado suspeito não vira ponto (só no Expandir).** Município com possível sub-declaração fica fora do ranking, e quem perdeu mais de 30% dos acessos em 12 meses entra com a maior densidade entre hoje e um ano antes. As regras estão em "Alertas".
 
@@ -152,20 +152,22 @@ O score é uma soma: um pilar forte compensa um fraco, e por isso dois municípi
 
 A oportunidade existe, mas não é conectar casas novas: é **tirar clientes de provedores pequenos**. A soma junta os dois tipos num número só; a ficha do município mostra de onde veio cada ponto.
 
-**Os pilares não se anulam entre si.** O caso de Abadia não é regra: saturação e concorrência são quase independentes (correlação de −0,07 no Expandir e de 0,18 no Converter) e discordam muito (percentis a mais de 0,5 de distância) em 26,8% e 21,3% dos municípios, perto dos 25% esperados por acaso. O único par que puxa em sentidos opostos é **saturação × renda** (−0,60 nos dois modos): cidades mais ricas já são mais conectadas, e por isso é raro um município ter as duas notas altas.
+**Saturação e concorrência não se anulam.** O caso de Abadia não é regra: saturação e concorrência são quase independentes (correlação de −0,07 no Expandir e de 0,18 no Converter) e discordam muito (percentis a mais de 0,5 de distância) em 26,8% e 21,3% dos municípios, perto dos 25% esperados por acaso. O único par que puxa em sentidos opostos é **saturação × renda** (−0,60 nos dois modos): cidades mais ricas já são mais conectadas, e por isso é raro um município ter as duas notas altas.
 
 ### Pesos: recomendados, iguais, definidos pelos dados ou personalizados
 
-**Por que não pesos iguais no Expandir.** Peso igual não é influência igual. Com 25% em cada pilar, a concorrência decidia 40% das diferenças de score entre os municípios e a saturação, só 8%: renda e saturação puxam em sentidos opostos e se anulam em parte, e a concorrência anda junto com a demanda. Os pesos recomendados corrigem isso:
+**Por que esses pesos no Expandir.** Peso não é o mesmo que influência. O peso é o que se escolhe; a influência é quanto o pilar realmente separa um município do outro na nota, e ela depende também de como os pilares andam juntos. Renda e saturação puxam em sentidos opostos e se anulam em parte; a concorrência anda junto com a demanda e ganha força com ela. Os pesos recomendados levam isso em conta:
 
-| Pilar | Peso | Influência com pesos iguais | Influência com os recomendados | Por quê |
-|---|---|---|---|---|
-| Demanda | 25% | 36% | 40% | já influencia bastante sem peso extra |
-| Saturação | 30% | 8% | 15% | é a pergunta do modo, e quase não contava |
-| Poder aquisitivo | 30% | 16% | 24% | sobe junto com a saturação, porque uma anula parte da outra |
-| Concorrência | 15% | 40% | 21% | decidia sozinha mais do que qualquer outro pilar |
+| Pilar | Peso | Influência na nota | Por quê |
+|---|---|---|---|
+| Demanda | 25% | 40% | é a que mais influencia, mesmo sem peso extra |
+| Saturação | 30% | 15% | é a pergunta central do modo, e a renda anula parte dela |
+| Poder aquisitivo | 30% | 24% | acompanha a saturação, porque uma anula parte da outra |
+| Concorrência | 15% | 21% | influencia mais do que o seu peso, porque anda junto com a demanda |
 
-Influência = peso × covariância do pilar com o score ÷ variância do score; soma 100%. São uma escolha apoiada em testes, não uma medida do que dá lucro. No **Converter**, os testes com outros pesos não mostraram ganho claro, e o padrão continua sendo 20% por pilar. O registro está em `docs/notas_dados.md`, seção 15.
+Influência = peso × covariância do pilar com o score ÷ variância do score; soma 100%. Para comparar: com 25% em cada pilar, a concorrência responderia por 40% das diferenças de nota, e a saturação, por só 7%. Os pesos são uma escolha apoiada em testes, não uma medida do que dá lucro.
+
+No **Converter**, o padrão é 20% por pilar: os testes com outros pesos não mostraram ganho claro. O registro está em `docs/notas_dados.md`, seção 15.
 
 **Por que não um modelo para "aprender" os pesos (testado).** Ter muitos dados medidos não basta: um modelo aprende pesos comparando as entradas com um **resultado que aconteceu de verdade**. No preço de imóveis, por exemplo, cada casa vendida tem área, quartos e bairro (entradas) e o preço da venda (resultado), e o peso da área sai de quanto ela explica os preços. Aqui há entradas de sobra para 5.570 municípios, mas nenhum dado público diz "entrar neste município deu certo". E o score não pode fazer esse papel: ele é calculado com os pesos escolhidos, e um modelo treinado para prevê-lo só devolveria esses mesmos pesos.
 
@@ -183,15 +185,15 @@ No único alvo com sinal, a Vivo cresceu **onde já era forte**: pesos aprendido
 
 **Pesos definidos pelos dados: CRITIC.** Sem alvo, o app oferece, como opção, pesos tirados da estrutura dos próprios dados (`src/pesos.py`): peso = desvio-padrão do indicador × soma de (1 − correlação com os outros). Pesa mais o pilar que **varia mais** entre os municípios e que **repete menos** os outros. Antes do cálculo, cada indicador é tratado conforme a sua distribuição: log nos domicílios urbanos (assimetria de 16, o maior município tem 164 vezes a mediana) e na renda; densidade, HHI e participação da Vivo ficam como estão.
 
-| Pilar | Iguais | CRITIC Expandir | CRITIC Converter |
-|---|---|---|---|
-| Demanda | 25% / 20% | 20,6% | 18,1% |
-| Saturação | 25% / 20% | 28,7% | 19,2% |
-| Poder aquisitivo | 25% / 20% | 28,8% | 21,1% |
-| Concorrência | 25% / 20% | 22,0% | 17,0% |
-| Espaço de conversão | – / 20% | – | 24,6% |
+| Pilar | Padrão Expandir | CRITIC Expandir | Padrão Converter | CRITIC Converter |
+|---|---|---|---|---|
+| Demanda | 25% | 20,6% | 20% | 18,1% |
+| Saturação | 30% | 28,7% | 20% | 19,2% |
+| Poder aquisitivo | 30% | 28,8% | 20% | 21,1% |
+| Concorrência | 15% | 22,0% | 20% | 17,0% |
+| Espaço de conversão | – | – | 20% | 24,6% |
 
-O CRITIC e os pesos iguais são visões alternativas, e os pesos personalizados deixam cada pessoa testar as suas prioridades.
+O CRITIC e os pesos iguais são alternativas para comparar, e os pesos personalizados deixam cada pessoa testar as suas prioridades.
 
 ### Alertas
 
