@@ -8,7 +8,7 @@ Dados da Anatel (acessos de banda larga fixa), do IBGE (Censo 2022 e estimativas
 
 ![Visão geral do app: filtros e pesos na barra lateral, ranking do modo Expandir com os alertas e o Score Map](docs/img/app_visao_geral.png)
 
-> **Summary (English).** A case study built only on public data (Anatel broadband accesses, IBGE census and population estimates, and the Ipea municipal map) that ranks Brazil's 5,570 municipalities by how much room fixed broadband has to grow. Vivo was chosen as the reference operator, which defines two decision modes: **Expand** (municipalities where Vivo has no fiber network) and **Convert** (where Vivo already has fiber but a low market share). Each municipality gets a transparent 0–100 score built from four pillars (demand, saturation, purchasing power and competition), converted to percentiles within its mode, with adjustable weights in a Streamlit app. A sensitivity analysis shows the overall order holds when a weight is doubled (Spearman 0.82–0.97), while the top 20 is less stable, so it should be read as a shortlist. Data-quality rules flag municipalities whose low broadband density may be a reporting artifact and, in Expand, keep the most suspicious ones out of the ranking. Built with DuckDB, SQL, Python and Streamlit, with every step reproducible from raw data. This is an independent case study with public data, not affiliated with Vivo or Telefônica Brasil.
+> **Summary (English).** A case study built only on public data (Anatel broadband accesses, IBGE census and population estimates, and the Ipea municipal map) that scores Brazil's municipalities (5,440 of 5,571 are ranked) by how much room fixed broadband has to grow. Vivo was chosen as the reference operator, which defines two decision modes: **Expand** (municipalities where Vivo has no fiber network) and **Convert** (where Vivo already has fiber but a low market share). Each municipality gets a transparent 0–100 score built from four pillars (demand, saturation, purchasing power and competition), converted to percentiles within its mode, with adjustable weights in a Streamlit app. A sensitivity analysis shows the overall order holds when a weight is doubled (Spearman 0.82–0.97), while the top 20 is less stable, so it should be read as a shortlist. Data-quality rules flag municipalities whose low broadband density may be a reporting artifact and, in Expand, keep the most suspicious ones out of the ranking. Built with DuckDB, SQL, Python and Streamlit, with every step reproducible from raw data. This is an independent case study with public data, not affiliated with Vivo or Telefônica Brasil.
 
 ---
 
@@ -90,7 +90,7 @@ A ordem geral depende pouco. O topo depende mais. Uma análise de sensibilidade 
 - **Dobrar o peso de um pilar mantém a ordem geral** (Spearman de 0,82 a 0,97), mas troca de 4 a 9 nomes do top 20. O 1º do Expandir continua em 1º em todos esses cenários.
 - **Com pesos iguais, 16 dos 20 primeiros do Expandir seriam os mesmos** (Spearman de 0,971). Parte dessa estabilidade vem dos próprios dados: renda e saturação puxam em sentidos opostos (correlação de −0,60), e o que um pilar soma o outro tira. Spearman alto, sozinho, não prova que os pesos estão certos.
 - **Tirar um pilar renova o topo:** no Expandir, sobram de 1 a 11 dos 20 primeiros (Spearman de 0,73 a 0,93). Cada pilar traz uma informação que os outros não têm.
-- **Renda média ou mediana quase não muda a ordem geral** (Spearman de 0,990 e 0,983).
+- **Renda média ou mediana quase não muda a ordem geral** (Spearman de 0,990 no Expandir e 0,983 no Converter), **mas muda o topo.** Com a mediana, 6 dos 20 primeiros do Expandir sairiam da lista (iriam para posições entre o 23º e o 49º lugar); no Converter, ficariam 15 dos 22 (são 22 por causa de empates). O 1º do Expandir continuaria em 1º.
 - **Os pesos definidos pelos dados (CRITIC) dão um ranking parecido** (Spearman de 0,983 e 0,986): no Expandir o 1º continua em 1º; no Converter, Tubarão passa Anápolis.
 
 Por isso o top 20 deve ser lido como uma **lista de candidatos fortes**, não como uma ordem exata, e o app deixa cada pessoa ajustar os pesos às suas prioridades.
@@ -126,15 +126,15 @@ Por isso, para cada prestadora em cada município, o projeto usa a **mediana de 
 | Pilar | Indicador | Melhor quando | Fonte |
 |---|---|---|---|
 | Demanda | Domicílios urbanos | maior | Censo 2022 |
-| Saturação | Densidade: acessos por 100 habitantes | menor | Anatel + população 2026 |
+| Saturação | Densidade: acessos por 100 habitantes (no Expandir, com ajuste para quedas bruscas) | menor | Anatel + população 2026 |
 | Poder aquisitivo | Renda domiciliar per capita média | maior | Censo 2022 |
 | Concorrência | HHI (0 a 10.000) | menor | Anatel |
 | Espaço de conversão (só Converter) | Participação da Vivo | menor | Anatel |
 
 Cada pilar mede uma coisa só, para que o tamanho do município e a falta de internet não pesem em dobro. Algumas escolhas, com o motivo:
 
-- **HHI por CNPJ dentro de "OUTROS".** A Anatel agrupa ~12 mil provedores independentes (inclusive a Starlink) num grupo econômico chamado "OUTROS". Contando-o como um concorrente só, quase todo município pareceria um monopólio (HHI mediano de 9.214); separando os CNPJs, a mediana é 4.165.
-- **Renda média, e não mediana.** As duas ordenam os municípios quase igual (correlação de 0,96), mas a mediana tem muitos empates (395 municípios com exatamente R$ 1.212, o salário mínimo de 2022), e empates achatam o percentil.
+- **HHI por CNPJ dentro de "OUTROS".** A Anatel agrupa ~12 mil provedores independentes (inclusive a Starlink) num grupo econômico chamado "OUTROS". Contando-o como um concorrente só, quase todo município pareceria um monopólio (HHI mediano de 9.214 em agosto de 2026); separando os CNPJs, a mediana é 4.165.
+- **Renda média, e não mediana.** As duas andam quase juntas (correlação de 0,96), mas a mediana tem muitos empates (395 municípios com exatamente R$ 1.212, o salário mínimo de 2022), e empates achatam o percentil. A escolha pesa no topo do Expandir (veja "O ranking depende dos pesos?").
 - **Domicílios sem banda larga** (domicílios − acessos de pessoa física) aparece só na ficha, como "casas a conquistar": no score, ele repetiria o tamanho e a saturação.
 
 ### Score
@@ -254,6 +254,7 @@ A chave entre todas as bases é o **código IBGE do município (7 dígitos)**. A
 - **A densidade deste projeto é por 100 habitantes.** A densidade oficial da Anatel é por 100 domicílios: as duas não se comparam diretamente.
 - **Os dados são declarados pelas prestadoras.** Há provedores que não declaram (130 municípios com densidade baixa demais) e quedas que podem ser falha de envio (256 municípios). Os dois casos fazem o município parecer uma oportunidade maior do que é, e por isso têm alerta e tratamento no score do Expandir. O tratamento tem limites: se a queda foi real, o município perde pontos que merecia, e os cortes (1 acesso, 10% da mediana, 30% de queda) são escolhas.
 - **A mediana de 3 meses tem limites.** O último mês da janela (setembro de 2026) está incompleto, e para quem não o enviou a mediana vira o menor valor entre julho e agosto (0,33% dos acessos de 2026). Quedas que duram a janela inteira não são corrigidas.
+- **A Anatel revisa a base depois de publicar.** Os números daqui usam a versão baixada em novembro de 2026. Quem refizer os dados agora recebe a revisão de 30/11/2026: o 1º de cada modo é o mesmo e 19 dos 20 primeiros do Expandir continuam, mas algumas posições mudam (Juína/MT vai do 3º para o 12º lugar).
 - **Anos diferentes.** Domicílios e renda são do Censo 2022; acessos e população, de 2026. "Domicílios sem banda larga" é uma aproximação: em 360 municípios os acessos já passam dos domicílios de 2022, e o indicador fica em zero.
 - **O município é uma média:** a sede urbana e a área rural se misturam.
 - **O score é compensatório:** um ponto forte compensa um fraco, e o modelo não trata combinações (exemplo em "Como ler o score"). Uma média geométrica penalizaria o desequilíbrio; fica como próximo passo.
@@ -327,7 +328,7 @@ brazil-broadband-radar/
 ├── data/
 │   ├── raw/                  # dados brutos (fora do Git)
 │   └── gold/                 # municipios.parquet, malha_municipios.geojson e pesos_critic.json
-├── docs/notas_dados.md       # caderno de bordo: o que foi verificado, decidido e medido
+├── docs/notas_dados.md       # caderno do projeto: estado atual, decisões, medidas e histórico
 ├── requirements.txt
 └── CLAUDE.md                 # instruções do projeto para o assistente de IA
 ```
