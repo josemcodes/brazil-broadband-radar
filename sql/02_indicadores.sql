@@ -173,3 +173,74 @@ LEFT JOIN concorrencia           AS co  USING (cod_ibge)
 LEFT JOIN acessos_comp           AS ac  USING (cod_ibge)
 LEFT JOIN clean_censo_domicilios AS dom USING (cod_ibge)
 LEFT JOIN clean_censo_renda      AS ren USING (cod_ibge);
+
+
+-- -----------------------------------------------------------------------------
+-- Provedores que sumiram: declaravam no município nos 9 meses entre as duas janelas e
+-- não aparecem nos 2 últimos meses da janela de referência. Uma linha por município e
+-- provedor; os cortes do alerta ficam no 03_score.sql (notas, seção 15).
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE TABLE provedores_sumidos AS
+WITH
+por_mes AS (
+    SELECT cod_ibge, cnpj, mes,
+           arg_max(empresa, acessos)    AS empresa,
+           CAST(sum(acessos) AS BIGINT) AS acessos
+    FROM clean_acessos
+    WHERE tipo_produto = 'INTERNET' AND acessos > 0
+    GROUP BY cod_ibge, cnpj, mes
+),
+-- Tamanho antes de sumir: mediana dos 9 meses, com mês não enviado = 0 (os meses que
+-- faltam completam a lista com zeros). Quem declarou menos de 5 meses fica com 0.
+sumidos AS (
+    SELECT
+        m.cod_ibge,
+        m.cnpj,
+        arg_max(m.empresa, m.mes)  AS empresa,
+        max(m.mes)                 AS ultimo_mes,
+        list_sort(list_resize(
+            coalesce(list(m.acessos) FILTER (WHERE m.mes >  p.mes_comp + INTERVAL 1 MONTH
+                                               AND m.mes <  p.mes_ref  - INTERVAL 1 MONTH), []),
+            9, 0))[5]              AS acessos_antes
+    FROM por_mes AS m
+    CROSS JOIN parametros AS p
+    WHERE m.mes <= p.mes_ref + INTERVAL 1 MONTH
+    GROUP BY m.cod_ibge, m.cnpj, p.mes_ref
+    HAVING max(m.mes) < p.mes_ref
+),
+-- Venda ou troca de CNPJ: os clientes reaparecem em outro CNPJ do município quando o
+-- provedor some. O salto compara os 2 meses até a saída com os 2 seguintes, e só vale até
+-- o que entra na conta de hoje (a mediana da janela).
+hoje AS (
+    SELECT cod_ibge, cnpj, sum(acessos) AS acessos
+    FROM acessos_mediana
+    WHERE periodo = 'ref'
+    GROUP BY cod_ibge, cnpj
+),
+saltos AS (
+    SELECT
+        s.cod_ibge,
+        s.cnpj,
+        o.cnpj AS outro_cnpj,
+        least(any_value(h.acessos),
+              greatest(coalesce(max(o.acessos) FILTER (WHERE o.mes = s.ultimo_mes + INTERVAL 1 MONTH), 0),
+                       coalesce(max(o.acessos) FILTER (WHERE o.mes = s.ultimo_mes + INTERVAL 2 MONTH), 0)))
+      - least(coalesce(max(o.acessos) FILTER (WHERE o.mes = s.ultimo_mes - INTERVAL 1 MONTH), 0),
+              coalesce(max(o.acessos) FILTER (WHERE o.mes = s.ultimo_mes), 0)) AS salto
+    FROM sumidos AS s
+    JOIN por_mes AS o ON o.cod_ibge = s.cod_ibge AND o.cnpj <> s.cnpj
+    JOIN hoje    AS h ON h.cod_ibge = o.cod_ibge AND h.cnpj = o.cnpj
+    WHERE s.acessos_antes > 0
+    GROUP BY s.cod_ibge, s.cnpj, o.cnpj
+)
+SELECT
+    s.cod_ibge,
+    s.cnpj,
+    s.empresa,
+    s.ultimo_mes,
+    CAST(s.acessos_antes AS BIGINT)                         AS acessos_antes,
+    CAST(greatest(coalesce(max(t.salto), 0), 0) AS BIGINT)  AS maior_salto_outro
+FROM sumidos AS s
+LEFT JOIN saltos AS t USING (cod_ibge, cnpj)
+WHERE s.acessos_antes > 0
+GROUP BY ALL;

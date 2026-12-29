@@ -71,7 +71,7 @@ def carregar(con: duckdb.DuckDBPyConnection) -> None:
                p_demanda, p_saturacao, p_renda, p_concorrencia, p_espaco_conversao,
                domicilios_urbanos, densidade_score, renda_pc_media, hhi, part_vivo,
                crescimento_12m, alerta_sub_declaracao, alerta_queda_12m, alerta_satelite_urbano,
-               alerta_mercado_com_fibra,
+               alerta_mercado_com_fibra, alerta_provedor_sumido,
                PERCENT_RANK() OVER (PARTITION BY modo ORDER BY renda_pc_mediana) AS p_renda_mediana
         FROM read_parquet('{GOLD_PARQUET.as_posix()}')
         WHERE score IS NOT NULL
@@ -157,6 +157,7 @@ def explicar_primeiro(con: duckdb.DuckDBPyConnection, modo: str) -> None:
 
     alertas = [nome for nome, chave in (("sub-declaração", "alerta_sub_declaracao"),
                                         ("queda forte em 12 meses", "alerta_queda_12m"),
+                                        ("provedor grande sumiu", "alerta_provedor_sumido"),
                                         ("satélite urbano", "alerta_satelite_urbano"),
                                         ("mercado já com fibra", "alerta_mercado_com_fibra")) if linha[chave]]
     cresc = linha["crescimento_12m"]

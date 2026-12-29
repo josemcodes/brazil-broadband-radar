@@ -388,6 +388,63 @@ CHECAGENS_INDICADORES = [
         """,
     ),
     Checagem(
+        nome="provedores_sumidos: confere com um recálculo mês a mês a partir de clean_acessos",
+        porque="é a base do alerta de provedor sumido; um mês trocado acusaria provedor que ainda declara",
+        # Outro caminho: grade completa de 13 meses (d = meses até o mês de referência), com 0
+        # onde não houve envio, e a mediana pronta do DuckDB.
+        sql="""
+            WITH pares AS (
+                SELECT a.cod_ibge, a.cnpj, datediff('month', p.mes_ref, a.mes) AS d, sum(a.acessos) AS acessos
+                FROM clean_acessos AS a, parametros AS p
+                WHERE a.tipo_produto = 'INTERNET' AND a.acessos > 0
+                  AND datediff('month', p.mes_ref, a.mes) BETWEEN -11 AND 1
+                GROUP BY ALL
+            ),
+            grade AS (
+                SELECT c.cod_ibge, c.cnpj, g.d, coalesce(q.acessos, 0) AS acessos
+                FROM (SELECT DISTINCT cod_ibge, cnpj FROM pares) AS c
+                CROSS JOIN (SELECT unnest(range(-11, 2)) AS d) AS g
+                LEFT JOIN pares AS q USING (cod_ibge, cnpj, d)
+            ),
+            sumidos AS (
+                SELECT cod_ibge, cnpj,
+                       median(acessos) FILTER (WHERE d BETWEEN -10 AND -2) AS antes,
+                       max(d) FILTER (WHERE acessos > 0)                   AS ultimo
+                FROM grade
+                GROUP BY cod_ibge, cnpj
+                HAVING sum(acessos) FILTER (WHERE d >= 0) = 0
+                   AND median(acessos) FILTER (WHERE d BETWEEN -10 AND -2) > 0
+            ),
+            hoje AS (
+                SELECT cod_ibge, cnpj, sum(acessos) AS acessos
+                FROM acessos_mediana WHERE periodo = 'ref' GROUP BY cod_ibge, cnpj
+            ),
+            saltos AS (
+                SELECT s.cod_ibge, s.cnpj,
+                       least(any_value(h.acessos),
+                             max(o.acessos) FILTER (WHERE o.d IN (s.ultimo + 1, s.ultimo + 2)))
+                       - min(o.acessos) FILTER (WHERE o.d IN (s.ultimo - 1, s.ultimo)) AS salto
+                FROM sumidos AS s
+                JOIN grade AS o ON o.cod_ibge = s.cod_ibge AND o.cnpj <> s.cnpj
+                JOIN hoje  AS h ON h.cod_ibge = o.cod_ibge AND h.cnpj = o.cnpj
+                GROUP BY s.cod_ibge, s.cnpj, o.cnpj
+            ),
+            recalculada AS (
+                SELECT s.cod_ibge, s.cnpj, CAST(s.antes AS BIGINT) AS acessos_antes,
+                       CAST(greatest(coalesce(max(t.salto), 0), 0) AS BIGINT) AS maior_salto_outro
+                FROM sumidos AS s
+                LEFT JOIN saltos AS t USING (cod_ibge, cnpj)
+                GROUP BY ALL
+            ),
+            no_banco AS (
+                SELECT cod_ibge, cnpj, acessos_antes, maior_salto_outro FROM provedores_sumidos
+            )
+            (SELECT 'só no banco' AS onde, * FROM (SELECT * FROM no_banco EXCEPT ALL SELECT * FROM recalculada))
+            UNION ALL
+            (SELECT 'só recalculada' AS onde, * FROM (SELECT * FROM recalculada EXCEPT ALL SELECT * FROM no_banco))
+        """,
+    ),
+    Checagem(
         nome="indicadores: renda per capita > 0",
         porque="renda zero ou negativa é impossível e distorceria o pilar de poder aquisitivo",
         sql="""
@@ -408,6 +465,8 @@ MIN_VIVO_FIBRA_CONVERTER = 100
 MAX_DENSIDADE_SUB_DECLARACAO = 1.0
 MIN_PARTE_DA_MEDIANA_UF = 0.10
 MAX_CRESCIMENTO_QUEDA = -0.30
+MIN_PARTE_PROVEDOR_SUMIDO = 0.20
+MAX_PARTE_REPOSTA = 0.80
 GOLD_PARQUET = "data/gold/municipios.parquet"
 GOLD_MALHA = "data/gold/malha_municipios.geojson"  # gerado por python -m src.malha
 GOLD_PESOS = "data/gold/pesos_critic.json"         # gerado por python -m src.pesos
@@ -565,10 +624,10 @@ CHECAGENS_SCORE = [
         porque="um NULL quebraria um filtro simples no app (df[df['alerta_...']])",
         sql="""
             SELECT cod_ibge, nome_municipio, alerta_sub_declaracao, alerta_satelite_urbano, alerta_queda_12m,
-                   alerta_mercado_com_fibra
+                   alerta_mercado_com_fibra, alerta_provedor_sumido
             FROM score
             WHERE alerta_sub_declaracao IS NULL OR alerta_satelite_urbano IS NULL OR alerta_queda_12m IS NULL
-               OR alerta_mercado_com_fibra IS NULL
+               OR alerta_mercado_com_fibra IS NULL OR alerta_provedor_sumido IS NULL
         """,
     ),
     Checagem(
@@ -578,6 +637,24 @@ CHECAGENS_SCORE = [
             SELECT cod_ibge, nome_municipio, modo
             FROM score
             WHERE alerta_mercado_com_fibra AND modo <> 'Expandir'
+        """,
+    ),
+    Checagem(
+        nome="score: alerta de provedor sumido segue a regra e vem com o nome e o tamanho de quem sumiu",
+        porque="um corte errado acusaria uma venda, ou repetiria o aviso onde já há alerta de queda",
+        sql=f"""
+            SELECT s.cod_ibge, s.nome_municipio, s.modo, s.alerta_provedor_sumido, s.provedor_sumido,
+                   s.acessos_provedor_sumido
+            FROM score AS s
+            WHERE s.alerta_provedor_sumido IS DISTINCT FROM (
+                    s.modo = 'Expandir' AND s.score IS NOT NULL AND NOT s.alerta_queda_12m
+                    AND EXISTS (
+                        SELECT 1 FROM provedores_sumidos AS v
+                        WHERE v.cod_ibge = s.cod_ibge
+                          AND v.acessos_antes / (s.acessos + v.acessos_antes) >= {MIN_PARTE_PROVEDOR_SUMIDO}
+                          AND v.maior_salto_outro / v.acessos_antes < {MAX_PARTE_REPOSTA}))
+               OR (s.provedor_sumido IS NOT NULL) <> s.alerta_provedor_sumido
+               OR (s.acessos_provedor_sumido IS NOT NULL) <> s.alerta_provedor_sumido
         """,
     ),
     Checagem(
@@ -757,13 +834,14 @@ RELATORIOS = [
         como_ler=(
             "sub = possível sub-declaração; queda = acessos caíram > 30% em 12 meses (conferir antes "
             "de acreditar na oportunidade); sat = satélite em município urbano (possível demanda reprimida); "
-            "fibra = mercado já com fibra (crescer é tirar clientes de quem já tem rede)"
+            "fibra = mercado já com fibra (crescer é tirar clientes de quem já tem rede); "
+            "sumiu = provedor grande fora dos 2 últimos meses (conferir se ainda atende)"
         ),
         sql="""
             SELECT modo, posicao_no_modo AS pos, nome_municipio, uf, round(score, 1) AS score,
                    round(100 * crescimento_12m) AS cresc_pct,
                    alerta_sub_declaracao AS sub, alerta_queda_12m AS queda, alerta_satelite_urbano AS sat,
-                   alerta_mercado_com_fibra AS fibra
+                   alerta_mercado_com_fibra AS fibra, alerta_provedor_sumido AS sumiu
             FROM score
             WHERE modo <> 'Sem dados' AND posicao_no_modo <= 10
             ORDER BY modo DESC, posicao_no_modo

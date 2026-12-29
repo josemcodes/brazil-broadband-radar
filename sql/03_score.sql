@@ -19,7 +19,9 @@ regras AS (
         0.30 AS max_part_rural_urbano,          -- ... em município com < 30% de domicílios rurais
         -0.30 AS max_crescimento_queda,         -- alerta: acessos caíram mais de 30% em 12 meses
         0.80 AS min_part_fibra_mercado,         -- alerta: >= 80% dos acessos por fibra...
-        0.80 AS min_pf_por_domicilio            -- ... e contratos de PF para >= 80% dos domicílios
+        0.80 AS min_pf_por_domicilio,           -- ... e contratos de PF para >= 80% dos domicílios
+        0.20 AS min_parte_provedor_sumido,      -- alerta: sumiu quem tinha >= 20% dos acessos (contando os dele)...
+        0.80 AS max_parte_reposta               -- ... e nenhum outro CNPJ ganhou >= 80% desse volume na saída
 ),
 
 -- Passo 1: modo de cada município. Sem algum indicador do score = 'Sem dados'
@@ -56,6 +58,24 @@ base AS (
         END                                                           AS densidade_score
     FROM com_modo AS m
     CROSS JOIN regras AS r
+),
+
+-- Provedor grande que sumiu dos dados, sem sinal de venda. Só no ranking do Expandir e sem
+-- alerta de queda, que já avisa sobre densidade baixa demais. Não entra na nota.
+provedor_sumido AS (
+    SELECT
+        b.cod_ibge,
+        arg_max(v.empresa, v.acessos_antes) AS provedor_sumido,
+        max(v.acessos_antes)                AS acessos_provedor_sumido
+    FROM base AS b
+    CROSS JOIN regras AS r
+    JOIN provedores_sumidos AS v USING (cod_ibge)
+    WHERE b.modo = 'Expandir'
+      AND NOT b.alerta_sub_declaracao
+      AND NOT b.alerta_queda_12m
+      AND v.acessos_antes     >= r.min_parte_provedor_sumido * (b.acessos + v.acessos_antes)
+      AND v.maior_salto_outro <  r.max_parte_reposta * v.acessos_antes
+    GROUP BY b.cod_ibge
 ),
 
 -- Passo 3: percentis dentro de cada modo, só entre quem está no ranking. PERCENT_RANK dá
@@ -120,11 +140,16 @@ SELECT
              AND b.part_fibra >= r.min_part_fibra_mercado
              AND b.acessos_pf / NULLIF(b.domicilios_total, 0) >= r.min_pf_por_domicilio, FALSE)
                                                                       AS alerta_mercado_com_fibra,
-    b.densidade_score
+    b.densidade_score,
+    -- Quem sumiu e quantos acessos tinha, para a ficha dizer o que conferir (NULL sem o alerta).
+    v.cod_ibge IS NOT NULL                                            AS alerta_provedor_sumido,
+    v.provedor_sumido,
+    v.acessos_provedor_sumido
 FROM base AS b
 CROSS JOIN regras AS r
 CROSS JOIN parametros AS p
-LEFT JOIN scores AS s USING (cod_ibge);
+LEFT JOIN scores AS s USING (cod_ibge)
+LEFT JOIN provedor_sumido AS v USING (cod_ibge);
 
 
 -- -----------------------------------------------------------------------------
