@@ -112,11 +112,13 @@ participacoes AS (
         100.0 * acessos / NULLIF(sum(acessos) OVER (PARTITION BY cod_ibge), 0) AS part_pct
     FROM concorrentes
 ),
--- Passo 3: HHI = soma dos quadrados das participações (0 a 10.000).
+-- Passo 3: HHI = soma dos quadrados das participações (0 a 10.000). O round tira o ruído
+-- das últimas casas: o DuckDB soma em paralelo, em ordem que varia, e cada build daria um
+-- Parquet diferente.
 concorrencia AS (
     SELECT
         cod_ibge,
-        sum(part_pct * part_pct)               AS hhi,
+        round(sum(part_pct * part_pct), 6)     AS hhi,
         count(*) FILTER (WHERE part_pct > 0)   AS n_concorrentes
     FROM participacoes
     GROUP BY cod_ibge
