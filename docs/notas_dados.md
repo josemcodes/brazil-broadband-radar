@@ -507,13 +507,45 @@ Peso igual não é influência igual. Influência = peso × covariância do pila
 
 A coluna dos pesos iguais foi medida antes do tratamento do dado suspeito. Com ele, seria 37% / 7% / 16% / 40%.
 
-Renda e saturação se anulam em parte (correlação de −0,60 entre os percentis). A concorrência anda junto com a demanda e com a renda, e por isso pesava mais do que o seu 25%. O teste em lotes de cerca de 730 municípios manteve os mesmos pesos.
-
+Renda e saturação se anulam em parte (correlação de −0,60 entre os percentis). A concorrência anda junto com a demanda e com a renda, e por isso pesava mais do que o seu 25%.
 Os pesos continuam sendo uma escolha apoiada em testes. Não há dado público que diga onde entrar deu certo (seção 14).
+
+### Como os valores foram escolhidos
+
+**Regra.** Começa em 25% por pilar e tira peso da concorrência de 2 em 2 pontos, metade para a saturação e metade para a renda, até a menor influência entre os pilares ficar a maior possível. Resultado (mediana dos lotes de cerca de 730 municípios):
+
+| Onde | Peso da concorrência |
+|---|---|
+| Brasil inteiro | 13% |
+| 7 lotes por tamanho da cidade | 17% |
+| 7 lotes por localização (código IBGE) | 17% |
+| 798 lotes sorteados | 13% |
+
+O 15% é o meio entre 13% e 17%: arredondamento, não medida.
+
+**Conferência com entradas reais.** 2.759 entradas de provedores (sem a Vivo) em municípios do Expandir, de 2022 a 2025. Entrada = provedor sem acessos no município num ano e com 20 ou mais acessos de fibra de pessoa física no ano seguinte (até metade dos domicílios urbanos), que já declarava em outro lugar do país e que não parece compra de outro provedor. A nota usa os pilares do ano anterior à entrada; o resultado é o número de acessos de fibra um ano depois dela. A correlação é com a posição do resultado, dentro de cada ano.
+
+| Pesos (dem./sat./renda/conc.) | Influência | Clientes | Por 100 domicílios | Top 20 em comum |
+|---|---|---|---|---|
+| **25/30/30/15 (adotado)** | 40/15/24/21 | 0,192 | −0,203 | 20 |
+| 25/25/25/25 | 37/7/16/40 | 0,175 | −0,235 | 16 |
+| 25/29/29/17 | 39/14/22/25 | 0,189 | −0,211 | 19 |
+| 25/31/31/13 | 40/17/26/17 | 0,195 | −0,194 | 18 |
+| 25/27,5/27,5/20 | 39/11/20/31 | 0,184 | −0,221 | 18 |
+| 25/32,5/32,5/10 | 39/20/29/12 | 0,199 | −0,180 | 14 |
+| 20/32,5/32,5/15 | 28/21/30/21 | 0,174 | −0,159 | 17 |
+| 35/25/25/15 | 61/7/14/18 | 0,216 | −0,270 | 17 |
+| 25/35/25/15 | 38/34/8/20 | 0,196 | −0,182 | 16 |
+| 25/25/35/15 | 37/1/42/20 | 0,181 | −0,215 | 15 |
+| 19/33/31/17 (influência igual) | 25/24/26/25 | 0,168 | −0,155 | 17 |
+
+A influência e o top 20 usam o gold atual; as correlações usam o painel de 2021 a 2026 da auditoria, sem o tratamento do dado suspeito. A última linha está arredondada; com os pesos exatos (19,3/33,1/30,6/17,0), a correlação é 0,170. Foi a primeira proposta, descartada por acompanhar os clientes pior que os pesos iguais.
+
+Ganho do adotado sobre 25% em cada pilar: 0,017 (intervalo de 95%, sorteando estados: 0,008 a 0,027). Aparece nos 7 lotes por tamanho, em 6 dos 7 por localização e em 761 dos 798 sorteados (95%). O total de clientes, sozinho, pediria mais demanda e menos concorrência; por 100 domicílios, pediria o contrário na demanda. O 25% da demanda é o meio-termo.
 
 ### Por que não no Converter
 
-Os pesos testados (20/24/24/12/20) não mostraram ganho claro. São 456 municípios, e a diferença fica perto do que o acaso produz. Fica 20% por pilar.
+A mesma regra deu 20/24/24/12/20. O pilar mais fraco iria de 9% para 15% da influência, mas a correlação com os novos clientes de fibra da Vivo em 12 meses quase não muda: 0,149 para 0,154 (diferença de 0,006, intervalo de −0,010 a 0,024, que inclui zero). Em lotes sorteados, o ganho aparece em 69%. São só 456 municípios. Fica 20% por pilar.
 
 ### Por que a mediana do estado
 

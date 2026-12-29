@@ -140,7 +140,7 @@ Cada pilar mede uma coisa só, para que o tamanho do município e a falta de int
 ### Score
 
 1. Cada indicador vira **percentil** (de 0 a 1) **dentro do seu modo**, já no sentido em que 1 é a melhor oportunidade. O percentil põe reais, HHI e acessos por habitante na mesma escala e impede que valores extremos distorçam a nota. Dentro do modo porque a mediana de domicílios urbanos é 38.084 no Converter e 2.207 no Expandir.
-2. **Score = média ponderada dos percentis × 100.** No Expandir, demanda 25%, saturação 30%, poder aquisitivo 30% e concorrência 15%; no Converter, 20% por pilar. No app, os pesos são ajustáveis.
+2. **Score = média ponderada dos percentis × 100.** No Expandir, demanda 25%, saturação 30%, poder aquisitivo 30% e concorrência 15%; no Converter, 20% por pilar. O porquê está em "Como os pesos foram escolhidos". No app, os pesos são ajustáveis.
 3. **Dado suspeito não vira ponto (só no Expandir).** Município com possível sub-declaração fica fora do ranking, e quem perdeu mais de 30% dos acessos em 12 meses entra com a maior densidade entre hoje e um ano antes. As regras estão em "Alertas".
 
 ### Como ler o score: um pilar forte compensa um fraco
@@ -154,24 +154,45 @@ A oportunidade existe, mas não é conectar casas novas: é **tirar clientes de 
 
 **Saturação e concorrência não se anulam.** O caso de Abadia não é regra: saturação e concorrência são quase independentes (correlação de −0,07 no Expandir e de 0,18 no Converter) e discordam muito (percentis a mais de 0,5 de distância) em 26,8% e 21,3% dos municípios, perto dos 25% esperados por acaso. O único par que puxa em sentidos opostos é **saturação × renda** (−0,60 nos dois modos): cidades mais ricas já são mais conectadas, e por isso é raro um município ter as duas notas altas.
 
-### Pesos: recomendados, iguais, definidos pelos dados ou personalizados
+### Como os pesos foram escolhidos
 
-**Por que esses pesos no Expandir.** Peso não é o mesmo que influência. O peso é o que se escolhe; a influência é quanto o pilar realmente separa um município do outro na nota, e ela depende também de como os pilares andam juntos. Renda e saturação puxam em sentidos opostos e se anulam em parte; a concorrência anda junto com a demanda e ganha força com ela. Os pesos recomendados levam isso em conta:
+No Expandir, a ideia é que cada pilar faça diferença na nota, sem que um só decida quase tudo. Para isso, não basta olhar o peso: é preciso medir a **influência**, ou seja, quanto o pilar realmente separa um município do outro.
 
-| Pilar | Peso | Influência na nota | Por quê |
-|---|---|---|---|
-| Demanda | 25% | 40% | é a que mais influencia, mesmo sem peso extra |
-| Saturação | 30% | 15% | é a pergunta central do modo, e a renda anula parte dela |
-| Poder aquisitivo | 30% | 24% | acompanha a saturação, porque uma anula parte da outra |
-| Concorrência | 15% | 21% | influencia mais do que o seu peso, porque anda junto com a demanda |
+Pense em dois jurados que quase sempre dão notas opostas: a soma das duas mal muda de um candidato para outro, mesmo que elas tenham peso alto. É o que acontece, em parte, com renda e saturação: cidade mais rica costuma ser mais conectada (correlação de −0,60). Já a concorrência anda junto com a demanda e ganha força com ela.
 
-Influência = peso × covariância do pilar com o score ÷ variância do score; soma 100%. Para comparar: com 25% em cada pilar, a concorrência responderia por 40% das diferenças de nota, e a saturação, por só 7%. Os pesos são uma escolha apoiada em testes, não uma medida do que dá lucro.
+| Pilar | Peso | Influência | Por que não mais? | Por que não menos? |
+|---|---|---|---|---|
+| Demanda | 25% | 40% | com 35%, passaria de 60% da nota, e o ranking viraria quase uma lista de cidades grandes | com 20%, a nota acompanha pior quantos clientes ganhou quem entrou no município |
+| Saturação | 30% | 15% | com 35%, tirando da renda, a influência da renda cairia para 8% | com 25%, passando para a renda, a influência da saturação cairia para 1% |
+| Poder aquisitivo | 30% | 24% | com 35%, tirando da saturação, a influência da saturação cairia para 1% | com 25%, passando para a saturação, a influência da renda cairia para 8% |
+| Concorrência | 15% | 21% | com 20%, influenciaria 31%, quase o triplo da saturação (11%) | com 10%, viraria o pilar mais fraco (12%) |
 
-No **Converter**, o padrão é 20% por pilar: os testes com outros pesos não mostraram ganho claro. O registro está em `docs/notas_dados.md`, seção 15.
+Influência = peso × covariância do pilar com o score ÷ variância do score; soma 100%. Para comparar: com 25% em cada pilar, a concorrência teria 40% da influência, e a saturação, só 7%.
+
+**De onde veio o 15%.** O ponto de partida foi 25% em cada pilar. Depois, o peso saiu da concorrência de 2 em 2 pontos, metade para a saturação e metade para a renda, até o pilar mais fraco ficar o mais forte possível. Para o Brasil inteiro, a conta deu 13%. Refeita em 7 lotes de cerca de 730 municípios, deu 17% nos lotes separados por tamanho ou por localização e 13% nos sorteados (medianas). **15% é o meio do caminho**, e não um número que os dados apontaram sozinhos.
+
+**A conferência com o que aconteceu.** Foram analisadas 2.759 entradas de provedores de fibra (sem contar a Vivo) em municípios do Expandir, de 2022 a 2025. A nota do município antes da entrada foi comparada com o número de clientes um ano depois dela:
+
+- **25% em cada pilar:** correlação de 0,175.
+- **Pesos adotados:** 0,192. O ganho é pequeno, mas se repete nos 7 lotes por tamanho, em 6 dos 7 por localização e em 95% dos sorteados.
+- **Influência igual para todos (19/33/31/17):** 0,170. Foi a primeira proposta, e caiu aqui: equilibrada no papel, pior na prática.
+
+**O que isso não prova:**
+
+- **Os valores não são exatos.** Com a concorrência entre 13% e 17% (saturação e renda entre 31% e 29%), a ordem quase não muda (Spearman de 0,999), e 18 ou 19 dos 20 primeiros são os mesmos.
+- **Correlação de 0,19 é fraca.** A nota ajuda a escolher onde olhar, mas não prevê quantos clientes alguém vai ganhar.
+- **Mais clientes não é mais lucro.** Nas cidades grandes, quem entra ganha mais clientes, mas uma fatia menor das casas: por 100 domicílios, a correlação é negativa (−0,20). Não há dado público de receita ou custo.
+- **O teste sozinho pediria outros pesos.** O total de clientes melhoraria com mais demanda e menos concorrência. Os 25% e os 15% ficaram porque o estudo não procura só cidade grande e quer saber também se o mercado já é dominado por poucos.
+
+**No Converter, 20% em cada pilar.** A mesma conta sugeriu 20% para demanda, 24% para saturação, 24% para renda, 12% para concorrência e 20% para espaço de conversão. A nota ficaria mais equilibrada (o pilar mais fraco iria de 9% para 15% da influência), mas a correlação com os novos clientes de fibra da Vivo quase não muda (de 0,149 para 0,154, uma diferença dentro da margem de erro). Com só 456 municípios e sem ganho claro, ficou o mais simples.
+
+O registro completo, com os outros pesos testados, está em `docs/notas_dados.md`, seção 15.
+
+### Outros conjuntos de pesos
 
 **Por que não um modelo para "aprender" os pesos (testado).** Ter muitos dados medidos não basta: um modelo aprende pesos comparando as entradas com um **resultado que aconteceu de verdade**. No preço de imóveis, por exemplo, cada casa vendida tem área, quartos e bairro (entradas) e o preço da venda (resultado), e o peso da área sai de quanto ela explica os preços. Aqui há entradas de sobra para 5.570 municípios, mas nenhum dado público diz "entrar neste município deu certo". E o score não pode fazer esse papel: ele é calculado com os pesos escolhidos, e um modelo treinado para prevê-lo só devolveria esses mesmos pesos.
 
-Testei o candidato mais próximo de um resultado nos dados públicos: o crescimento de 2025 para 2026, previsto a partir dos pilares de 2025, com validação cruzada.
+Testei um resultado aproximado que existe nos dados públicos: o crescimento de 2025 para 2026, previsto a partir dos pilares de 2025, com validação cruzada.
 
 | Alvo (por 100 domicílios) | R² | Leitura |
 |---|---|---|
