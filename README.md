@@ -8,7 +8,7 @@ Dados da Anatel (acessos de banda larga fixa), do IBGE (Censo 2022 e estimativas
 
 ![Visão geral do app: filtros e pesos na barra lateral, ranking do modo Expandir com os alertas e o Score Map](docs/img/app_visao_geral.png)
 
-> **Summary (English).** A case study built only on public data (Anatel broadband accesses, IBGE census and population estimates, and the Ipea municipal map) that ranks Brazil's 5,570 municipalities by how much room fixed broadband has to grow. Vivo was chosen as the reference operator, which defines two decision modes: **Expand** (municipalities where Vivo has no fiber network) and **Convert** (where Vivo already has fiber but a low market share). Each municipality gets a transparent 0–100 score built from four pillars (demand, saturation, purchasing power and competition), converted to percentiles within its mode, with adjustable weights in a Streamlit app. A sensitivity analysis shows the overall ranking is robust to the weight choices (Spearman 0.83–0.99), and data-quality alerts flag municipalities whose low broadband density may be a reporting artifact. Built with DuckDB, SQL, Python and Streamlit, with every step reproducible from raw data. This is an independent case study with public data, not affiliated with Vivo or Telefônica Brasil.
+> **Summary (English).** A case study built only on public data (Anatel broadband accesses, IBGE census and population estimates, and the Ipea municipal map) that ranks Brazil's 5,570 municipalities by how much room fixed broadband has to grow. Vivo was chosen as the reference operator, which defines two decision modes: **Expand** (municipalities where Vivo has no fiber network) and **Convert** (where Vivo already has fiber but a low market share). Each municipality gets a transparent 0–100 score built from four pillars (demand, saturation, purchasing power and competition), converted to percentiles within its mode, with adjustable weights in a Streamlit app. A sensitivity analysis shows the overall order holds when a weight is doubled (Spearman 0.82–0.97), while the top 20 is less stable, so it should be read as a shortlist. Data-quality rules flag municipalities whose low broadband density may be a reporting artifact and, in Expand, keep the most suspicious ones out of the ranking. Built with DuckDB, SQL, Python and Streamlit, with every step reproducible from raw data. This is an independent case study with public data, not affiliated with Vivo or Telefônica Brasil.
 
 ---
 
@@ -37,7 +37,7 @@ Tudo é feito com **dados públicos e agregados por município**: nenhum dado pe
 
 - **Ranking** dos municípios do modo escolhido, com o score de 0 a 100 e os alertas de cada um.
 - **Score Map** (mapa coroplético), ao lado do ranking, colorido pelo score em 4 faixas, fraco (0–35), regular (35–60), bom (60–80) e ótimo (80–100), do lavanda claro ao roxo profundo, com filtro por UF.
-- **Pesos ajustáveis:** três conjuntos de pesos: **iguais** (o padrão), **definidos pelos dados** (método CRITIC) ou **personalizados**, com cada pilar de 0 a 5 (com duas casas decimais). Ao mudar, ranking e mapa se refazem na hora.
+- **Pesos ajustáveis:** quatro conjuntos de pesos: **recomendados** (o padrão), **iguais**, **definidos pelos dados** (método CRITIC) ou **personalizados**, com cada pilar de 0 a 5 (com duas casas decimais). Ao mudar, ranking e mapa se refazem na hora.
 - **Busca** em qualquer um dos 5.571 municípios. Se o município estiver no outro modo ou fora da UF filtrada, o app explica e leva até ele. Clicar num município do ranking ou do mapa faz o mesmo que buscá-lo.
 - **Ficha do município:** os indicadores e **de onde vem cada ponto do score**, pilar por pilar, com a mediana do modo para comparar.
 - **Explicações no próprio app:** os modos, os pesos e as colunas do ranking têm um ícone "?" com o que cada um significa, e os alertas têm uma legenda.
@@ -50,19 +50,19 @@ Tudo é feito com **dados públicos e agregados por município**: nenhum dado pe
 
 Janela de dados: mediana de julho a setembro de 2026 (Anatel), Censo 2022 e estimativa de população de 2026 (IBGE).
 
-### Os 5 primeiros de cada modo (pesos iguais)
+### Os 5 primeiros de cada modo
 
 | | Expandir | Score | | Converter | Score |
 |---|---|---|---|---|---|
-| 1º | São Luís de Montes Belos/GO ⚠️ | 90,7 | | Anápolis/GO | 80,4 |
-| 2º | Chapadão do Sul/MS | 88,8 | | Tubarão/SC ⚠️ | 80,3 |
-| 3º | Juína/MT | 86,3 | | Chapecó/SC | 77,9 |
-| 4º | Sapezal/MT 🛰️ | 85,7 | | Criciúma/SC | 76,9 |
-| 5º | Água Boa/MT | 85,7 | | Jaboatão dos Guararapes/PE | 76,7 |
+| 1º | Chapadão do Sul/MS | 89,8 | | Anápolis/GO | 80,4 |
+| 2º | Água Boa/MT | 86,2 | | Tubarão/SC ⚠️ | 80,3 |
+| 3º | Juína/MT | 85,4 | | Chapecó/SC | 77,9 |
+| 4º | Pitanga/PR | 84,7 | | Criciúma/SC | 76,9 |
+| 5º | Sapezal/MT 🛰️ | 84,6 | | Jaboatão dos Guararapes/PE | 76,7 |
 
 ⚠️ queda de mais de 30% nos acessos em 12 meses (conferir antes de agir) · 🛰️ muito satélite em município urbano (possível demanda reprimida)
 
-- **Expandir:** cidades médias do agronegócio (MT, MS, GO e interior de SP), com renda alta, densidade baixa e mercado menos concentrado que o típico do modo (HHI mediano de 2.078 no top 20, contra 4.308 no Expandir).
+- **Expandir:** cidades médias do agronegócio (MT, MS, GO e interior de SP), com renda alta, densidade baixa e mercado menos concentrado que o típico do modo (HHI mediano de 2.438 no top 20, contra 4.337 no Expandir).
 - **Converter:** cidades grandes e médias onde a Vivo tem fibra, mas pouca participação (Anápolis 7,0%, Tubarão 4,5%).
 
 ### Por que o 1º colocado está lá
@@ -79,17 +79,19 @@ O score é a soma de pontos por pilar, e cada ponto pode ser explicado. **Anápo
 
 Mercado grande, rede da Vivo já instalada, pouca participação e nenhum concorrente dominante: o retrato do que o modo Converter procura. A renda é mediana, compensada pelos outros quatro pilares.
 
-**São Luís de Montes Belos/GO, 1º do Expandir (score 90,7)**, é bom em todos os pilares ao mesmo tempo (nenhum abaixo do percentil 0,83). Mas tem o alerta de queda (−73% em 12 meses): a densidade baixa, um dos motivos de estar no topo, pode ser um provedor que parou de declarar à Anatel. O app mostra esse alerta para que ninguém aja sem conferir.
+**Chapadão do Sul/MS, 1º do Expandir (score 89,8)**, é bom em todos os pilares ao mesmo tempo (nenhum abaixo do percentil 0,83): 10.186 domicílios urbanos, 7,9 acessos por 100 habitantes, renda de R$ 2.091 e HHI de 2.644.
+
+**Um 1º lugar que era falha de dado.** Até a versão anterior, o 1º do Expandir era **São Luís de Montes Belos/GO**. Os acessos de lá caíram 73% em 12 meses, e a densidade baixa contava como espaço para crescer. Só que a queda aconteceu de um mês para o outro, em outubro de 2025, e quase o mesmo número de acessos apareceu nesse mês em duas cidades próximas (Firminópolis e Fazenda Nova): tudo indica uma mudança na declaração, não clientes perdidos. Agora o score usa a densidade de antes da queda (25,8 por 100 habitantes, e não 7,1), e o município fica em 88º.
 
 ### O ranking depende dos pesos?
 
-Pouco. Uma análise de sensibilidade (`python -m src.sensibilidade`) comparou o ranking padrão (pesos iguais) com cenários de peso dobrado, sem um pilar e com a renda mediana no lugar da média:
+A ordem geral depende pouco. O topo depende mais. Uma análise de sensibilidade (`python -m src.sensibilidade`) comparou o ranking padrão de cada modo com cenários de pesos iguais, de peso dobrado, sem um pilar e com a renda mediana no lugar da média:
 
-- A **ordem geral é robusta:** correlação de Spearman entre 0,83 e 0,99 em todos os cenários.
-- **Dobrar o peso de um pilar mexe pouco:** o 1º do Expandir continua em 1º em todos esses cenários.
-- **Tirar um pilar renova o topo:** o top 20 é a ponta de milhares de municípios, e quem chega lá é bom em todos os pilares ao mesmo tempo.
-- **Renda média ou mediana quase não importa** (Spearman de 0,994 e 0,983).
-- **Os pesos definidos pelos dados (CRITIC) confirmam o ranking** (Spearman de 0,989 e 0,986): no Expandir o 1º continua em 1º; no Converter, Tubarão passa Anápolis.
+- **Dobrar o peso de um pilar mantém a ordem geral** (Spearman de 0,82 a 0,97), mas troca de 4 a 9 nomes do top 20. O 1º do Expandir continua em 1º em todos esses cenários.
+- **Trocar os pesos recomendados pelos iguais muda 4 dos 20 primeiros do Expandir** (Spearman de 0,971). Parte dessa calma vem dos próprios dados: renda e saturação puxam em sentidos opostos (correlação de −0,60), e o que um pilar soma o outro tira. Spearman alto, sozinho, não prova que os pesos estão certos.
+- **Tirar um pilar renova o topo:** no Expandir, sobram de 1 a 11 dos 20 primeiros (Spearman de 0,73 a 0,93). Cada pilar traz uma informação que os outros não têm.
+- **Renda média ou mediana quase não muda a ordem geral** (Spearman de 0,990 e 0,983).
+- **Os pesos definidos pelos dados (CRITIC) dão um ranking parecido** (Spearman de 0,983 e 0,986): no Expandir o 1º continua em 1º; no Converter, Tubarão passa Anápolis.
 
 Por isso o top 20 deve ser lido como uma **lista de candidatos fortes**, não como uma ordem exata, e o app deixa cada pessoa ajustar os pesos às suas prioridades.
 
@@ -106,7 +108,7 @@ dados brutos (Anatel, IBGE)  ->  clean (SQL)  ->  indicadores (SQL)  ->  score (
      data/raw/                  01_clean.sql    02_indicadores.sql     03_score.sql    Parquet + GeoJSON
 ```
 
-A limpeza, os indicadores e o score são **SQL no DuckDB**; o Python fica nas bordas (download, leitura da planilha do IBGE, malha do mapa e app). O app lê só os arquivos de `data/gold/`. Um script de checagens (`src/checks.py`, 39 regras) confere cada camada: chaves únicas, somas que batem com o total publicado pela Anatel, participações entre 0 e 1, o sentido de cada pilar do score e se o arquivo do app é idêntico à tabela do banco.
+A limpeza, os indicadores e o score são **SQL no DuckDB**; o Python fica nas bordas (download, leitura da planilha do IBGE, malha do mapa e app). O app lê só os arquivos de `data/gold/`. Um script de checagens (`src/checks.py`, 42 regras) confere cada camada: chaves únicas, somas que batem com o total publicado pela Anatel, participações entre 0 e 1, o sentido de cada pilar do score e se o arquivo do app é idêntico à tabela do banco.
 
 ### Acessos: mediana de 3 meses
 
@@ -138,20 +140,32 @@ Cada pilar mede uma coisa só, para que o tamanho do município e a falta de int
 ### Score
 
 1. Cada indicador vira **percentil** (de 0 a 1) **dentro do seu modo**, já no sentido em que 1 é a melhor oportunidade. O percentil põe reais, HHI e acessos por habitante na mesma escala e impede que valores extremos distorçam a nota. Dentro do modo porque a mediana de domicílios urbanos é 38.084 no Converter e 2.185 no Expandir.
-2. **Score = média dos percentis × 100**, com **pesos iguais** (25% por pilar no Expandir, 20% no Converter). No app, os pesos são ajustáveis.
+2. **Score = média ponderada dos percentis × 100.** No Expandir, demanda 25%, saturação 30%, poder aquisitivo 30% e concorrência 15%; no Converter, 20% por pilar. No app, os pesos são ajustáveis.
+3. **Dado suspeito não vira ponto (só no Expandir).** Município com possível sub-declaração fica fora do ranking, e quem perdeu mais de 30% dos acessos em 12 meses entra com a maior densidade entre hoje e um ano antes. As regras estão em "Alertas".
 
 ### Como ler o score: um pilar forte compensa um fraco
 
-O score é uma soma: um pilar forte compensa um fraco, e por isso dois municípios com a mesma nota podem ser oportunidades de tipos diferentes. Exemplo encontrado testando o app: **Abadia dos Dourados/MG** (Expandir, score 54,7).
+O score é uma soma: um pilar forte compensa um fraco, e por isso dois municípios com a mesma nota podem ser oportunidades de tipos diferentes. Exemplo encontrado testando o app: **Abadia dos Dourados/MG** (Expandir, score 50,6).
 
-- **Saturação: percentil 0,16, ou 4,0 de 25 pontos.** Quase todos já têm internet (31,3 acessos por 100 habitantes).
-- **Concorrência: percentil 0,86, ou 21,6 de 25 pontos.** O mercado está espalhado entre provedores pequenos (HHI de 2.744).
+- **Saturação: percentil 0,17, ou 5,2 de 30 pontos.** Quase todos já têm internet (31,3 acessos por 100 habitantes).
+- **Concorrência: percentil 0,87, ou 13,0 de 15 pontos.** O mercado está espalhado entre provedores pequenos (HHI de 2.744).
 
 A oportunidade existe, mas não é conectar casas novas: é **tirar clientes de provedores pequenos**. A soma junta os dois tipos num número só; a ficha do município mostra de onde veio cada ponto.
 
-**Os pilares não se anulam entre si.** O caso de Abadia não é regra: saturação e concorrência são quase independentes (correlação de −0,05 no Expandir e de 0,18 no Converter) e discordam muito (percentis a mais de 0,5 de distância) em 26,5% e 21,3% dos municípios, perto dos 25% esperados por acaso. O único par que puxa em sentidos opostos é **saturação × renda** (−0,59 e −0,60): cidades mais ricas já são mais conectadas, e por isso é raro um município ter as duas notas altas.
+**Os pilares não se anulam entre si.** O caso de Abadia não é regra: saturação e concorrência são quase independentes (correlação de −0,07 no Expandir e de 0,18 no Converter) e discordam muito (percentis a mais de 0,5 de distância) em 26,8% e 21,3% dos municípios, perto dos 25% esperados por acaso. O único par que puxa em sentidos opostos é **saturação × renda** (−0,60 nos dois modos): cidades mais ricas já são mais conectadas, e por isso é raro um município ter as duas notas altas.
 
-### Pesos: iguais, definidos pelos dados ou personalizados
+### Pesos: recomendados, iguais, definidos pelos dados ou personalizados
+
+**Por que não pesos iguais no Expandir.** Peso igual não é influência igual. Com 25% em cada pilar, a concorrência decidia 40% das diferenças de score entre os municípios e a saturação, só 8%: renda e saturação puxam em sentidos opostos e se anulam em parte, e a concorrência anda junto com a demanda. Os pesos recomendados corrigem isso:
+
+| Pilar | Peso | Influência com pesos iguais | Influência com os recomendados | Por quê |
+|---|---|---|---|---|
+| Demanda | 25% | 36% | 40% | já influencia bastante sem peso extra |
+| Saturação | 30% | 8% | 15% | é a pergunta do modo, e quase não contava |
+| Poder aquisitivo | 30% | 16% | 24% | sobe junto com a saturação, porque uma anula parte da outra |
+| Concorrência | 15% | 40% | 21% | decidia sozinha mais do que qualquer outro pilar |
+
+Influência = peso × covariância do pilar com o score ÷ variância do score; soma 100%. São uma escolha apoiada em testes, não uma medida do que dá lucro. No **Converter**, os testes com outros pesos não mostraram ganho claro, e o padrão continua sendo 20% por pilar. O registro está em `docs/notas_dados.md`, seção 15.
 
 **Por que não um modelo para "aprender" os pesos (testado).** Ter muitos dados medidos não basta: um modelo aprende pesos comparando as entradas com um **resultado que aconteceu de verdade**. No preço de imóveis, por exemplo, cada casa vendida tem área, quartos e bairro (entradas) e o preço da venda (resultado), e o peso da área sai de quanto ela explica os preços. Aqui há entradas de sobra para 5.570 municípios, mas nenhum dado público diz "entrar neste município deu certo". E o score não pode fazer esse papel: ele é calculado com os pesos escolhidos, e um modelo treinado para prevê-lo só devolveria esses mesmos pesos.
 
@@ -162,6 +176,8 @@ Testei o candidato mais próximo de um resultado nos dados públicos: o crescime
 | Novos acessos (Expandir / Converter) | 0,02 / −0,01 | os pilares não preveem o crescimento |
 | Novos acessos de fibra (Expandir) | 0,004 | idem |
 | Novos acessos de fibra da Vivo (Converter) | 0,31 | há sinal, mas com o sentido invertido |
+
+**O 0,31 vem em boa parte da geografia.** A Vivo cresceu muito mais em São Paulo do que no resto do país (2,7 contra 0,7 novos acessos de fibra por 100 domicílios, em média). Deixando estados inteiros fora do treino, o R² cai para cerca de 0,04: o modelo aprende onde fica São Paulo, não uma regra que valha para outros estados.
 
 No único alvo com sinal, a Vivo cresceu **onde já era forte**: pesos aprendidos dele puniriam o espaço de conversão, ou seja, mediriam a estratégia passada da Vivo, não a oportunidade. Com dados públicos, não há alvo que justifique pesos aprendidos: os pesos só podem ser **escolhidos e testados** (análise de sensibilidade). Dentro de uma operadora, o resultado existe (adesão depois que a rede chegou, receita e custo por casa, cancelamento), e com esse histórico os pesos poderiam ser aprendidos, lembrando que um modelo mede o que andou junto com o sucesso no passado, o que não é necessariamente a causa dele.
 
@@ -175,16 +191,16 @@ No único alvo com sinal, a Vivo cresceu **onde já era forte**: pesos aprendido
 | Concorrência | 25% / 20% | 22,0% | 17,0% |
 | Espaço de conversão | – / 20% | – | 24,6% |
 
-O padrão continua com pesos iguais: é o ponto de partida neutro (não supõe que um pilar importa mais) e a base de comparação deste README; o CRITIC é uma visão alternativa, e os pesos personalizados deixam cada pessoa testar as suas prioridades.
+O CRITIC e os pesos iguais são visões alternativas, e os pesos personalizados deixam cada pessoa testar as suas prioridades.
 
 ### Alertas
 
-Marcam, não excluem. Os cortes foram escolhidos pela distribuição dos dados (não vêm de uma fonte oficial) e ficam em um lugar só no código:
+Marcam, não excluem, com uma exceção: a possível sub-declaração tira o município do ranking do Expandir. Os cortes foram escolhidos pela distribuição dos dados (não vêm de uma fonte oficial) e ficam em um lugar só no código:
 
 | Alerta | Regra | Municípios | Leitura |
 |---|---|---|---|
-| ⚠️ Queda forte em 12 meses | acessos caíram mais de 30% | 256 | a densidade baixa pode ser um provedor que fechou ou parou de declarar |
-| ⚠️ Possível sub-declaração | menos de 1 acesso por 100 habitantes | 91 | provedores que não declaram à Anatel |
+| ⚠️ Queda forte em 12 meses | acessos caíram mais de 30% | 256 | a densidade baixa pode ser um provedor que fechou ou parou de declarar; no Expandir, o score usa a maior densidade entre hoje e 12 meses antes |
+| ⚠️ Possível sub-declaração | menos de 1 acesso por 100 habitantes ou, no Expandir, menos de 10% da mediana do estado | 130 | provedores que não declaram à Anatel; no Expandir, o município fica fora do ranking |
 | 🛰️ Satélite em área urbana | satélite em 20% ou mais dos acessos e menos de 30% de domicílios rurais | 234 | a rede fixa não chega bem: possível demanda reprimida (oportunidade) |
 | ℹ️ Mercado já com fibra (só Expandir) | fibra em 80% ou mais dos acessos e contratos de pessoa física para 80% ou mais dos domicílios do Censo 2022 | 730 | o score pode ser alto pelos outros pilares, mas crescer ali é tirar clientes de quem já tem fibra, não conectar quem não tem |
 
@@ -213,7 +229,7 @@ A chave entre todas as bases é o **código IBGE do município (7 dígitos)**. A
 
 - **Acesso não é cobertura.** Os dados mostram contratos de banda larga, não onde a rede chega.
 - **A densidade deste projeto é por 100 habitantes.** A densidade oficial da Anatel é por 100 domicílios: as duas não se comparam diretamente.
-- **Os dados são declarados pelas prestadoras.** Há provedores que não declaram (91 municípios com menos de 1 acesso por 100 habitantes) e quedas que podem ser falha de envio (256 municípios). Os dois casos fazem o município parecer uma oportunidade maior do que é, e por isso têm alerta.
+- **Os dados são declarados pelas prestadoras.** Há provedores que não declaram (130 municípios com densidade baixa demais) e quedas que podem ser falha de envio (256 municípios). Os dois casos fazem o município parecer uma oportunidade maior do que é, e por isso têm alerta e tratamento no score do Expandir. O tratamento tem limites: se a queda foi real, o município perde pontos que merecia, e os cortes (1 acesso, 10% da mediana, 30% de queda) são escolhas.
 - **A mediana de 3 meses tem limites.** O último mês da janela (setembro de 2026) está incompleto, e para quem não o enviou a mediana vira o menor valor entre julho e agosto (0,33% dos acessos de 2026). Quedas que duram a janela inteira não são corrigidas.
 - **Anos diferentes.** Domicílios e renda são do Censo 2022; acessos e população, de 2026. "Domicílios sem banda larga" é uma aproximação: em 360 municípios os acessos já passam dos domicílios de 2022, e o indicador fica em zero.
 - **O município é uma média:** a sede urbana e a área rural se misturam.
@@ -245,7 +261,7 @@ python -m src.download          # baixa as bases para data/raw/ (o ZIP da Anatel
 python -m src.build             # roda os SQL no DuckDB e gera data/gold/municipios.parquet
 python -m src.malha             # gera data/gold/malha_municipios.geojson (uma vez)
 python -m src.pesos             # gera data/gold/pesos_critic.json (pesos definidos pelos dados)
-python -m src.checks            # roda as 39 checagens de qualidade
+python -m src.checks            # roda as 42 checagens de qualidade
 python -m src.sensibilidade     # análise de sensibilidade e explicação do 1º colocado
 ```
 
@@ -283,7 +299,7 @@ brazil-broadband-radar/
 │   ├── build.py              # roda os SQL no DuckDB e gera data/gold/
 │   ├── malha.py              # malha municipal simplificada para o mapa
 │   ├── pesos.py              # pesos definidos pelos dados (CRITIC)
-│   ├── checks.py             # 39 checagens de qualidade
+│   ├── checks.py             # 42 checagens de qualidade
 │   └── sensibilidade.py      # análise de sensibilidade do score
 ├── data/
 │   ├── raw/                  # dados brutos (fora do Git)
@@ -303,7 +319,7 @@ A IA utilizada foi principalmente o **Claude Code**, usado como par de programa�
 
 - **Um arquivo por vez.** Antes de cada arquivo, a IA explicava o que ele faz e por quê; eu confirmava antes de seguir. Os arquivos maiores (SQL, checagens, app) foram escritos em partes, cada uma testada antes da próxima.
 - **Inspecionar antes de assumir e nunca inventar números.** Nenhum nome de coluna, separador ou resultado foi presumido: cada número deste README saiu de uma consulta ao banco, registrada em `docs/notas_dados.md`.
-- **As decisões foram minhas, com evidência.** As escolhas de método (HHI por CNPJ, renda média, mediana de 3 meses, regra dos modos, pesos iguais) foram apresentadas com os números que as sustentavam, e eu decidia. Testei o score com municípios que conheço (Itajubá, Maria da Fé e São Paulo), e o uso do app gerou mudanças: a busca escondia as cidades do modo Converter, os alertas eram pouco claros e o score, compensatório, precisava de explicação.
+- **As decisões foram minhas, com evidência.** As escolhas de método (HHI por CNPJ, renda média, mediana de 3 meses, regra dos modos, pesos) foram apresentadas com os números que as sustentavam, e eu decidia. Testei o score com municípios que conheço (Itajubá, Maria da Fé e São Paulo), e o uso do app gerou mudanças: a busca escondia as cidades do modo Converter, os alertas eram pouco claros e o score, compensatório, precisava de explicação.
 
 **Dois subagentes, só de leitura** (configurados em `.claude/agents/`):
 
@@ -314,9 +330,9 @@ A IA utilizada foi principalmente o **Claude Code**, usado como par de programa�
 
 **Erros da IA que a revisão pegou.** A IA também erra, e alguns erros não dão mensagem nenhuma: o resultado só sai errado. Três exemplos deste projeto:
 
-- **Mediana que deixava passar um pico.** A primeira versão da mediana de 3 meses ignorava os meses não enviados, e um provedor que só declarou em agosto passava com o valor inteiro. Pego na conferência dos resultados: em Marco/CE, a regra "mês não enviado = 0" levou os acessos de 21.519 para 6.259.
+- **Mediana que deixava passar um pico.** A primeira versão da mediana de 3 meses ignorava os meses não enviados, e um provedor que só declarou em agosto passava com o valor inteiro. Pego na conferência dos resultados: em Marco/CE, a regra "mês não enviado = 0" levou os acessos de 21.519 para 6.259. A Anatel depois revisou os dados: na versão de 30/11/2026, julho aparece com 21.506 acessos, agosto deixou de ser um pico isolado e a mediana volta a 21.514. A regra estava certa para o dado da época, e o caso mostra que a base muda depois de publicada.
 - **Nulo que virava zero.** A função `greatest` do SQL ignora valores nulos, e um município sem dado do Censo apareceria com "0 domicílios sem banda larga" em vez de "sem dado". Pego numa consulta de teste e corrigido com uma condição explícita.
-- **Código que só rodava numa versão mais nova do Python.** Duas vezes a IA escreveu um recurso do Python 3.12 num projeto que exige rodar no 3.11. Pego na revisão e reescrito de forma compatível.
+- **Código que só rodava numa versão mais nova do Python.** Duas vezes a IA escreveu um recurso do Python 3.12 num projeto que exige rodar no 3.11. Pego na revisão e reescrito de forma compatível. Um terceiro caso, no app, passou pela revisão: o app não abria no 3.11. Só apareceu numa auditoria posterior, ao compilar os arquivos nessa versão, e foi corrigido.
 
 ---
 

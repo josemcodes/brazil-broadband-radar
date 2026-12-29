@@ -273,6 +273,8 @@ Vindas das revisões do `sql/01_clean.sql` e do `sql/02_indicadores.sql` pelo su
 
 ## 12. Score: resultados (Etapa 6, janela jul–set/2026)
 
+*Resultados com pesos iguais, da época. Os pesos do Expandir e o tratamento do dado suspeito mudaram em 29/12/2026: seção 15.*
+
 | Modo | Municípios | Score mín. / máx. | Sub-declaração | Satélite urbano | Queda > 30% |
 |---|---|---|---|---|---|
 | Converter | 456 | 13,9 / 80,4 | 0 | 0 | 3 |
@@ -472,3 +474,55 @@ CRITIC: peso = desvio-padrão do indicador normalizado × soma de (1 − correla
 No `src/sensibilidade.py`, o cenário "pesos CRITIC (dados)" dá Spearman de 0,989 no Expandir (top 20: 16 mantidos; o 1º continua em 1º) e 0,986 no Converter (18 de 22 mantidos; Anápolis vai para 2º e Tubarão para 1º). A Entropia (peso pela desigualdade da distribuição) foi rejeitada: é muito sensível à transformação e mudou mais o ranking (Spearman 0,94 / 0,90; novo 1º do Converter: Goiânia).
 
 No app, os pesos CRITIC entram multiplicados pelo número de pilares (escala dos pesos iguais = 1,00 cada: no Expandir, 0,82 / 1,15 / 1,15 / 0,88) e arredondados para o passo de 0,01 dos controles; o peso efetivo pode diferir do JSON em até ~0,1 ponto percentual. Checagem nova (39ª): o JSON tem os pilares de cada modo, pesos > 0 e soma 1.
+
+---
+
+## 15. Pesos do Expandir e dado suspeito (29/12/2026)
+
+Resultado da auditoria do score. Vale só para o **Expandir**; o Converter não mudou em nada (percentis, score e posições idênticos). Os números das seções 12 a 14 são os da época, com pesos iguais.
+
+### O que mudou
+
+| Regra | Antes | Agora |
+|---|---|---|
+| Pesos do Expandir | 25% em cada pilar | demanda 25%, saturação 30%, renda 30%, concorrência 15% |
+| Possível sub-declaração | menos de 1 acesso por 100 hab.; só alerta (91 municípios) | também menos de 10% da mediana da densidade do estado; fora do ranking (130 municípios) |
+| Queda de mais de 30% em 12 meses | só alerta | alerta, e o score usa a maior densidade entre hoje e 12 meses antes, as duas com a população de 2026 (`densidade_score`) |
+| Converter | 20% em cada pilar | igual |
+
+### Por que esses pesos
+
+Peso igual não é influência igual. Influência = peso × covariância do pilar com o score ÷ variância do score (soma 100%):
+
+| Pilar | Pesos iguais | 25/30/30/15 |
+|---|---|---|
+| Demanda | 36% | 40% |
+| Saturação | 8% | 15% |
+| Renda | 16% | 24% |
+| Concorrência | 40% | 21% |
+
+Renda e saturação se anulam em parte (correlação de −0,60 entre os percentis). A concorrência anda junto com a demanda e com a renda, e por isso pesava mais do que o seu 25%. O teste em lotes de cerca de 730 municípios manteve os mesmos pesos.
+
+Os pesos continuam sendo uma escolha apoiada em testes. Não há dado público que diga onde entrar deu certo (seção 14).
+
+### Por que não no Converter
+
+Os pesos testados (20/24/24/12/20) não mostraram ganho claro. São 456 municípios, e a diferença fica perto do que o acaso produz. Fica 20% por pilar.
+
+### Por que a mediana do estado
+
+O corte de 1 acesso por 100 habitantes deixa passar município com 2 acessos por 100 num estado em que o normal é 22. A mediana é a dos municípios do Expandir de cada estado, no `03_score.sql`. A regra ideal compara com a densidade esperada para a renda e o tamanho de cada lugar, e isso depende do modelo da V2. Limite conhecido: municípios como Alto Taquari/MT (2,1 acessos por 100, 43º) e Chapadão do Céu/GO (2,0) ficam no ranking, porque estão pouco acima do corte do estado.
+
+### Efeito
+
+- Expandir com score: 4.984 municípios (eram 5.114).
+- 16 dos 20 primeiros continuam no top 20. Saem São Luís de Montes Belos (1º para 88º), Corumbá (7º para 70º), São Gonçalo (20º para 29º) e Paraíso do Tocantins (17º para 21º).
+- Dos 253 municípios do Expandir com queda forte, 204 continuam no ranking, com a densidade de antes da queda; os outros 49 já saem por sub-declaração.
+- No top 100, 5 municípios têm alerta de queda.
+
+### Duas correções de leitura
+
+- **R² de 0,31 da fibra da Vivo (seção 14).** Vem em boa parte da diferença entre São Paulo e o resto do país. Com estados inteiros fora do treino, cai para cerca de 0,04.
+- **Marco/CE (seção 1).** Na revisão da Anatel de 30/11/2026, julho aparece com 21.506 acessos e agosto com 21.519: agosto deixou de ser um pico isolado, e a mediana volta a 21.514. O gold do repositório ainda usa a versão anterior da base.
+
+Checagens novas (41ª e 42ª): a regra de sub-declaração e a `densidade_score`. As de percentil, score e posição passaram a aceitar município do Expandir fora do ranking.

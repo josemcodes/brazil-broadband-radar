@@ -127,9 +127,14 @@ def malha_e_enquadramento(codigos: tuple[str, ...]) -> tuple[dict, dict, float]:
     return {"type": "FeatureCollection", "features": features}, centro, zoom
 
 
+def no_ranking(df: pd.DataFrame, modo: str) -> pd.DataFrame:
+    """Municípios do modo que têm score. No Expandir, os com sub-declaração ficam de fora."""
+    return df[(df["modo"] == modo) & df["score"].notna()]
+
+
 def recalcular_score(df: pd.DataFrame, modo: str, pesos: dict[str, float]) -> pd.DataFrame:
     """Score com os pesos escolhidos: média ponderada dos percentis × 100 (fórmula do 03_score.sql)."""
-    d = df[df["modo"] == modo].copy()
+    d = no_ranking(df, modo).copy()
     soma_pesos = sum(pesos.values())
     d["score_app"] = 100 * sum(peso * d[PILARES[p][0]] for p, peso in pesos.items()) / soma_pesos
     # Posição no modo; method="min" empata como o RANK do SQL.
@@ -138,6 +143,11 @@ def recalcular_score(df: pd.DataFrame, modo: str, pesos: dict[str, float]) -> pd
 
 
 PESO_PADRAO = 1.0
+# Pesos recomendados do Expandir: 25%, 30%, 30% e 15% (os do 03_score.sql), na escala em
+# que 1,00 é o peso igual. No Converter, os recomendados são os iguais.
+PESOS_RECOMENDADOS = {
+    "Expandir": {"demanda": 1.0, "saturacao": 1.2, "renda": 1.2, "concorrencia": 0.6},
+}
 PESO_MAXIMO = 5.0
 
 
@@ -148,7 +158,8 @@ def copiar_valor(origem: str, destino: str) -> None:
 
 
 # Conjuntos de pesos da barra lateral.
-CONJUNTO_IGUAIS = "Iguais (padrão)"
+CONJUNTO_PADRAO = "Recomendados (padrão)"
+CONJUNTO_IGUAIS = "Iguais"
 CONJUNTO_CRITIC = "Definidos pelos dados (CRITIC)"
 CONJUNTO_PERSONALIZADO = "Personalizados"
 
@@ -163,11 +174,13 @@ def carregar_pesos_critic(versao: int | None) -> dict | None:
 
 
 def pesos_do_conjunto(conjunto: str, modo: str) -> dict[str, float]:
-    """Valores dos controles para um conjunto (iguais = 1,00 cada).
+    """Valores dos controles para um conjunto (1,00 = peso igual).
 
     Os pesos CRITIC (que somam 1) são multiplicados pelo número de pilares.
     """
     pilares = PILARES_POR_MODO[modo]
+    if conjunto == CONJUNTO_PADRAO and modo in PESOS_RECOMENDADOS:
+        return PESOS_RECOMENDADOS[modo]
     if conjunto == CONJUNTO_CRITIC:
         critic = carregar_pesos_critic(versao_do_arquivo(GOLD_PESOS))[modo]
         return {p: round(critic[p] * len(pilares), 2) for p in pilares}
@@ -206,7 +219,7 @@ TODAS_UFS = "Brasil (todas)"
 # Ficha: pilar -> (indicador, coluna, sentido, formato).
 INDICADOR_DO_PILAR = {
     "demanda": ("Domicílios urbanos", "domicilios_urbanos", "maior é melhor", "{:,.0f}"),
-    "saturacao": ("Densidade (acessos/100 hab.)", "densidade", "menor é melhor", "{:.1f}"),
+    "saturacao": ("Densidade (acessos/100 hab.)", "densidade_score", "menor é melhor", "{:.1f}"),
     "renda": ("Renda per capita média (R$)", "renda_pc_media", "maior é melhor", "{:,.0f}"),
     "concorrencia": ("HHI (0 a 10.000)", "hhi", "menor é melhor", "{:,.0f}"),
     "conversao": ("Participação da Vivo", "part_vivo", "menor é melhor", "{:.1%}"),
@@ -217,14 +230,16 @@ EXPLICACAO_ALERTA = {
         "⚠️",
         "Queda forte em 12 meses",
         "Os acessos caíram mais de 30% em um ano. Pode ser real (um provedor fechou) ou um provedor "
-        "que parou de declarar à Anatel. Nos dois casos a densidade cai e o município sobe no score: "
-        "confira antes de acreditar na oportunidade.",
+        "que parou de declarar à Anatel. No Expandir, o score usa a maior densidade entre hoje e 12 meses "
+        "antes, para a queda não virar ponto. No Converter, a densidade menor faz o município subir. "
+        "Nos dois modos, confira antes de acreditar na oportunidade.",
     ),
     "alerta_sub_declaracao": (
         "⚠️",
         "Possível sub-declaração",
-        "Menos de 1 acesso por 100 habitantes. Provavelmente há provedores que não declaram à Anatel, "
-        "e o espaço para crescer parece maior do que é.",
+        "Menos de 1 acesso por 100 habitantes ou, no Expandir, menos de 10% da mediana do estado. "
+        "Provavelmente há provedores que não declaram à Anatel, e o espaço para crescer parece maior do "
+        "que é. No Expandir, esses municípios ficam fora do ranking e do mapa.",
     ),
     "alerta_satelite_urbano": (
         "🛰️",
@@ -397,16 +412,18 @@ def desenhar_pagina() -> None:
 
         # Conjunto de pesos (sem o JSON do CRITIC, a opção some).
         tem_critic = carregar_pesos_critic(versao_do_arquivo(GOLD_PESOS)) is not None
-        conjuntos = [CONJUNTO_IGUAIS] + ([CONJUNTO_CRITIC] if tem_critic else []) + [CONJUNTO_PERSONALIZADO]
-        st.session_state.setdefault("conjunto_pesos", CONJUNTO_IGUAIS)
+        conjuntos = [CONJUNTO_PADRAO, CONJUNTO_IGUAIS] + ([CONJUNTO_CRITIC] if tem_critic else []) + [CONJUNTO_PERSONALIZADO]
+        st.session_state.setdefault("conjunto_pesos", CONJUNTO_PADRAO)
         if st.session_state["conjunto_pesos"] not in conjuntos:   # ex.: o JSON sumiu depois de escolhido
-            st.session_state["conjunto_pesos"] = CONJUNTO_IGUAIS
+            st.session_state["conjunto_pesos"] = CONJUNTO_PADRAO
         conjunto = st.radio(
             "Conjunto de pesos", conjuntos, key="conjunto_pesos",
             help=(
-                "**Iguais (padrão):** todos os pilares pesam o mesmo. É o ponto de partida neutro, "
-                "sem supor que um pilar importa mais, e a base de comparação do README e da análise "
-                "de sensibilidade.\n\n"
+                "**Recomendados (padrão):** no Expandir, demanda 25%, saturação 30%, poder aquisitivo "
+                "30% e concorrência 15%. Com pesos iguais, a concorrência decidia 40% da ordem e a "
+                "saturação, só 8%. No Converter, os testes não mostraram ganho claro, e os pesos "
+                "continuam iguais.\n\n"
+                "**Iguais:** todos os pilares pesam o mesmo, sem supor que um importa mais.\n\n"
                 "**Definidos pelos dados (CRITIC):** uma ponderação **estrutural**, calculada só a "
                 "partir de como os indicadores se distribuem entre os municípios. Pesa mais o pilar "
                 "que combina duas coisas: **dispersão** (varia mais, então ajuda a separar os "
@@ -421,7 +438,7 @@ def desenhar_pagina() -> None:
         if not tem_critic:
             st.caption("Pesos CRITIC indisponíveis: rode python -m src.pesos.")
 
-        # Iguais e CRITIC escrevem nos controles antes de eles serem desenhados.
+        # Recomendados, iguais e CRITIC escrevem nos controles antes de eles serem desenhados.
         if conjunto != CONJUNTO_PERSONALIZADO:
             aplicar_pesos(pesos_do_conjunto(conjunto, modo))
 
@@ -447,7 +464,8 @@ def desenhar_pagina() -> None:
 
         # Intervalo do ranking: barra e duas caixas, com keys por modo e UF (o máximo muda).
         st.subheader("Intervalo do ranking")
-        n_lista = int(((municipios["modo"] == modo) & ((municipios["uf"] == uf) | (uf == TODAS_UFS))).sum())
+        do_modo = no_ranking(municipios, modo)
+        n_lista = len(do_modo) if uf == TODAS_UFS else int((do_modo["uf"] == uf).sum())
         chave = f"{modo}_{uf}"
         if n_lista <= 1:
             intervalo = (1, max(n_lista, 1))   # com 1 município só, a barra não tem o que escolher
@@ -527,10 +545,18 @@ def desenhar_pagina() -> None:
         elif uf != TODAS_UFS and municipio["uf"] != uf:
             st.info(f"{escolha} fica fora da UF filtrada ({uf}).")
             st.button("Ver no Brasil todo", on_click=ir_para, args=(modo,))
+        elif pd.isna(municipio["score"]):
+            densidade = br(f"{municipio['densidade']:.1f}")
+            st.warning(
+                f"**{escolha} está fora do ranking.** São só {densidade} acessos "
+                "por 100 habitantes, tão pouco que deve haver provedores sem declarar à Anatel. Com esse "
+                "dado, o espaço para crescer pareceria maior do que é.",
+                icon="⚠️",
+            )
         else:
             selecionado = ranking[ranking["cod_ibge"] == municipio["cod_ibge"]].iloc[0]
             c1, c2, c3 = st.columns(3)
-            c1.metric("Posição no modo", f"{selecionado['posicao_app']}º de {(municipios['modo'] == modo).sum()}", border=True)
+            c1.metric("Posição no modo", f"{selecionado['posicao_app']}º de {len(do_modo)}", border=True)
             c2.metric("Score", f"{selecionado['score_app']:.1f}".replace(".", ","), border=True)
             c3.metric("Alertas", texto_alertas(selecionado) or "Nenhum", border=True)
 
@@ -583,8 +609,8 @@ def desenhar_pagina() -> None:
                 ),
                 "alertas": st.column_config.TextColumn(
                     "Alertas (conferir antes de agir)", width=260,
-                    help="⚠️ Queda forte em 12 meses e ⚠️ Possível sub-declaração: a densidade baixa pode ser "
-                    "falha de envio dos provedores. 🛰️ Satélite em área urbana: possível demanda reprimida. "
+                    help="⚠️ Queda forte em 12 meses: a densidade baixa pode ser falha de envio dos "
+                    "provedores. 🛰️ Satélite em área urbana: possível demanda reprimida. "
                     "ℹ️ Mercado já com fibra: crescer aqui é tirar clientes de concorrentes. "
                     "Explicação completa logo abaixo da tabela.",
                 ),
@@ -594,7 +620,10 @@ def desenhar_pagina() -> None:
         with st.expander("O que significam os alertas?"):
             for icone, titulo, texto in EXPLICACAO_ALERTA.values():
                 st.markdown(f"{icone} **{titulo}.** {texto}")
-            st.caption("Os alertas marcam, não excluem: o município continua no ranking.")
+            st.caption(
+                "Os alertas marcam, não excluem. A exceção é a possível sub-declaração no Expandir, "
+                "que tira o município do ranking."
+            )
 
     with coluna_mapa.container(border=True):
         # Só os municípios do modo (e da UF); choropleth_map (WebGL) aguenta milhares de contornos.
@@ -676,10 +705,12 @@ def desenhar_pagina() -> None:
             if pd.isna(por_100_dom):
                 leitura_dom = None
             else:
+                contratos = br(f"{selecionado['acessos_pf']:,.0f}")
+                domicilios = br(f"{selecionado['domicilios_total']:,.0f}")
                 ajuda_densidade += (
                     "\n\nA linha de baixo olha as casas: "
-                    f"{br(f'{selecionado['acessos_pf']:,.0f}')} contratos de pessoa física ÷ "
-                    f"{br(f'{selecionado['domicilios_total']:,.0f}')} domicílios (Censo 2022) × 100 = "
+                    f"{contratos} contratos de pessoa física ÷ "
+                    f"{domicilios} domicílios (Censo 2022) × 100 = "
                     f"{br(f'{por_100_dom:.1f}')} contratos para cada 100 domicílios."
                 )
                 if por_100_dom >= 100:
@@ -719,7 +750,6 @@ def desenhar_pagina() -> None:
 
             # Pontos de cada pilar = (peso ÷ soma dos pesos) × percentil × 100.
             st.markdown("**De onde vem o score**")
-            do_modo = municipios[municipios["modo"] == modo]
             linhas = []
             for p, peso in pesos.items():
                 indicador, coluna, sentido, fmt = INDICADOR_DO_PILAR[p]
@@ -751,6 +781,13 @@ def desenhar_pagina() -> None:
                 "Percentil: posição entre os municípios do mesmo modo, de 0 a 1, já no sentido em que 1 é a "
                 "melhor oportunidade; por isso pilares com unidades diferentes podem ser somados."
             )
+            if selecionado["densidade_score"] > selecionado["densidade"]:
+                antes, atual = (br(f"{selecionado[c]:.1f}") for c in ("densidade_score", "densidade"))
+                st.caption(
+                    f"A densidade no score é a de 12 meses antes ({antes}), "
+                    f"e não a atual ({atual}): os acessos caíram mais de 30%, "
+                    "e a queda pode ser falha de declaração."
+                )
 
             alertas = [EXPLICACAO_ALERTA[a] for a in EXPLICACAO_ALERTA if selecionado[a]]
             if alertas:

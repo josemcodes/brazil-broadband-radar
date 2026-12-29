@@ -403,8 +403,11 @@ CHECAGENS_INDICADORES = [
 # Tabela score e arquivo gold (03_score.sql)
 # -----------------------------------------------------------------------------
 
-# Mesmo corte da CTE regras do 03_score.sql.
+# Mesmos cortes da CTE regras do 03_score.sql.
 MIN_VIVO_FIBRA_CONVERTER = 100
+MAX_DENSIDADE_SUB_DECLARACAO = 1.0
+MIN_PARTE_DA_MEDIANA_UF = 0.10
+MAX_CRESCIMENTO_QUEDA = -0.30
 GOLD_PARQUET = "data/gold/municipios.parquet"
 GOLD_MALHA = "data/gold/malha_municipios.geojson"  # gerado por python -m src.malha
 GOLD_PESOS = "data/gold/pesos_critic.json"         # gerado por python -m src.pesos
@@ -417,6 +420,9 @@ PILARES_ESPERADOS = {
 VALORES_PILARES_ESPERADOS = ", ".join(
     f"('{modo}', '{pilar}')" for modo, pilares in PILARES_ESPERADOS.items() for pilar in pilares
 )
+
+# Sem score de propósito: 'Sem dados' e, no Expandir, a possível sub-declaração.
+FORA_DO_RANKING = "(modo = 'Sem dados' OR (modo = 'Expandir' AND alerta_sub_declaracao))"
 
 CHECAGENS_SCORE = [
     checar_codigo_ibge("score"),
@@ -459,12 +465,12 @@ CHECAGENS_SCORE = [
     Checagem(
         nome="score: percentis entre 0 e 1, NULL só onde devem ser",
         porque="o score é a média dos percentis; um percentil fora de 0-1 ou faltando muda a nota",
-        sql="""
+        sql=f"""
             SELECT cod_ibge, nome_municipio, modo, p_demanda, p_saturacao, p_renda,
                    p_concorrencia, p_espaco_conversao
             FROM score
             WHERE (p_demanda IS NULL OR p_saturacao IS NULL OR p_renda IS NULL OR p_concorrencia IS NULL)
-                  <> (modo = 'Sem dados')
+                  <> {FORA_DO_RANKING}
                OR (p_espaco_conversao IS NULL) <> (modo <> 'Converter')
                OR p_demanda NOT BETWEEN 0 AND 1 OR p_saturacao NOT BETWEEN 0 AND 1
                OR p_renda NOT BETWEEN 0 AND 1 OR p_concorrencia NOT BETWEEN 0 AND 1
@@ -480,7 +486,7 @@ CHECAGENS_SCORE = [
                 SELECT modo,
                        corr(p_demanda, domicilios_urbanos)  AS demanda,
                        corr(p_renda, renda_pc_media)        AS renda,
-                       corr(p_saturacao, densidade)         AS saturacao,
+                       corr(p_saturacao, densidade_score)   AS saturacao,
                        corr(p_concorrencia, hhi)            AS concorrencia,
                        corr(p_espaco_conversao, part_vivo)  AS conversao
                 FROM score
@@ -494,15 +500,16 @@ CHECAGENS_SCORE = [
         """,
     ),
     Checagem(
-        nome="score: entre 0 e 100 e igual à média recalculada dos percentis",
+        nome="score: entre 0 e 100 e igual à média ponderada recalculada dos percentis",
         porque="o app repete esta fórmula com outros pesos; se ela divergir aqui, diverge lá",
-        sql="""
+        sql=f"""
             SELECT cod_ibge, nome_municipio, modo, score
             FROM score
-            WHERE (score IS NULL) <> (modo = 'Sem dados')
+            WHERE (score IS NULL) <> {FORA_DO_RANKING}
                OR score NOT BETWEEN 0 AND 100
                OR abs(score - 100 * CASE modo
-                       WHEN 'Expandir'  THEN (p_demanda + p_saturacao + p_renda + p_concorrencia) / 4
+                       WHEN 'Expandir'  THEN 0.25 * p_demanda + 0.30 * p_saturacao + 0.30 * p_renda
+                                              + 0.15 * p_concorrencia
                        WHEN 'Converter' THEN (p_demanda + p_saturacao + p_renda + p_concorrencia
                                               + p_espaco_conversao) / 5
                   END) > 1e-9
@@ -512,14 +519,45 @@ CHECAGENS_SCORE = [
         nome="score: posição de 1 a N em cada modo, e cada modo com mais de 1 município",
         porque="com 1 município só, o PERCENT_RANK daria 0 a ele; posições fora de 1..N indicam erro no RANK",
         sql="""
-            SELECT modo, count(*) AS municipios, min(posicao_no_modo) AS primeira,
+            SELECT modo, count(score) AS com_score, min(posicao_no_modo) AS primeira,
                    max(posicao_no_modo) AS ultima, count(posicao_no_modo) AS com_posicao
             FROM score
             GROUP BY modo
-            HAVING (modo <> 'Sem dados' AND (count(*) < 2 OR min(posicao_no_modo) <> 1
-                                             OR max(posicao_no_modo) > count(*)
-                                             OR count(posicao_no_modo) <> count(*)))
+            HAVING (modo <> 'Sem dados' AND (count(score) < 2 OR min(posicao_no_modo) <> 1
+                                             OR max(posicao_no_modo) > count(score)
+                                             OR count(posicao_no_modo) <> count(score)))
                 OR (modo = 'Sem dados' AND count(posicao_no_modo) > 0)
+        """,
+    ),
+    Checagem(
+        nome="score: sub-declaração segue a regra (e só ela tira município do Expandir)",
+        porque="um corte errado tiraria do ranking municípios bons ou deixaria dado falso no topo",
+        sql=f"""
+            WITH m AS (
+                SELECT *, median(densidade) OVER (PARTITION BY modo, uf) AS mediana_uf FROM score
+            )
+            SELECT cod_ibge, nome_municipio, uf, modo, densidade, mediana_uf, alerta_sub_declaracao
+            FROM m
+            WHERE modo <> 'Sem dados'
+              AND alerta_sub_declaracao IS DISTINCT FROM (
+                    densidade < {MAX_DENSIDADE_SUB_DECLARACAO}
+                    OR (modo = 'Expandir' AND densidade < {MIN_PARTE_DA_MEDIANA_UF} * mediana_uf))
+        """,
+    ),
+    Checagem(
+        nome="score: densidade_score só difere da densidade no Expandir com queda forte, e nunca é menor",
+        porque="é a densidade que entra na nota; trocada fora da regra, mudaria pontos sem ninguém ver",
+        # 100 × acessos antes ÷ população = a densidade de 12 meses antes.
+        sql=f"""
+            SELECT cod_ibge, nome_municipio, modo, densidade, densidade_score, crescimento_12m
+            FROM score
+            WHERE modo <> 'Sem dados'
+              AND (densidade_score IS NULL
+                   OR abs(densidade_score - CASE
+                        WHEN modo = 'Expandir' AND crescimento_12m < {MAX_CRESCIMENTO_QUEDA}
+                            THEN greatest(densidade, 100.0 * acessos_12m_antes / populacao_2026)
+                        ELSE densidade
+                      END) > 1e-9)
         """,
     ),
     Checagem(
@@ -744,6 +782,22 @@ RELATORIOS = [
             WHERE modo <> 'Sem dados'
             GROUP BY modo
             ORDER BY modo DESC
+        """,
+    ),
+    Relatorio(
+        nome="Expandir: fora do ranking por possível sub-declaração, por estado",
+        como_ler=(
+            "abaixo_de_1 = menos de 1 acesso por 100 habitantes; so_pela_mediana = 1 ou mais, "
+            "mas menos de 10% da mediana do estado"
+        ),
+        sql=f"""
+            SELECT uf, count(*) AS fora,
+                   count(*) FILTER (WHERE densidade < {MAX_DENSIDADE_SUB_DECLARACAO})  AS abaixo_de_1,
+                   count(*) FILTER (WHERE densidade >= {MAX_DENSIDADE_SUB_DECLARACAO}) AS so_pela_mediana
+            FROM score
+            WHERE modo = 'Expandir' AND score IS NULL
+            GROUP BY uf
+            ORDER BY fora DESC, uf
         """,
     ),
     Relatorio(
