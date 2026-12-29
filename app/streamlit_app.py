@@ -235,6 +235,15 @@ EXPLICACAO_ALERTA = {
         "antes, para a queda não virar ponto. No Converter, a densidade menor faz o município subir. "
         "Nos dois modos, confira antes de acreditar na oportunidade.",
     ),
+    "alerta_provedor_sumido": (
+        "🔎",
+        "Provedor grande sumiu",
+        "Um provedor com pelo menos 20% dos acessos do município não aparece nos dois últimos meses da "
+        "conta, e nenhum outro ganhou volume parecido quando ele saiu. Ele pode ter parado de declarar, "
+        "fechado ou vendido os clientes para mais de um provedor. Este alerta não muda o score: se o "
+        "provedor ainda atende a cidade, a densidade real é maior, e a posição seria pior. Antes de agir, "
+        "confira se ele continua vendendo lá.",
+    ),
     "alerta_sub_declaracao": (
         "⚠️",
         "Possível sub-declaração",
@@ -616,7 +625,8 @@ def desenhar_pagina() -> None:
                 "alertas": st.column_config.TextColumn(
                     "Alertas (conferir antes de agir)", width=260,
                     help="⚠️ Queda forte em 12 meses: a densidade baixa pode ser falha de envio dos "
-                    "provedores; no Expandir, o score já desconta isso. 🛰️ Satélite em área urbana: possível demanda reprimida. "
+                    "provedores; no Expandir, o score já desconta isso. 🔎 Provedor grande sumiu dos dados: a "
+                    "densidade real pode ser maior, e o score não desconta isso. 🛰️ Satélite em área urbana: possível demanda reprimida. "
                     "ℹ️ Mercado já com fibra: crescer aqui é tirar clientes de concorrentes. "
                     "Explicação completa logo abaixo da tabela.",
                 ),
@@ -795,9 +805,13 @@ def desenhar_pagina() -> None:
                     "e a queda pode ser falha de declaração."
                 )
 
-            alertas = [EXPLICACAO_ALERTA[a] for a in EXPLICACAO_ALERTA if selecionado[a]]
+            alertas = [a for a in EXPLICACAO_ALERTA if selecionado[a]]
             if alertas:
-                for icone, titulo, texto in alertas:
+                for a in alertas:
+                    icone, titulo, texto = EXPLICACAO_ALERTA[a]
+                    if a == "alerta_provedor_sumido":
+                        tinha = br(f"{selecionado['acessos_provedor_sumido']:,.0f}")
+                        texto += f" Quem sumiu: **{selecionado['provedor_sumido']}**, que tinha cerca de {tinha} acessos."
                     # ℹ️ (estratégia, não dado suspeito) em azul.
                     caixa = st.info if icone == "ℹ️" else st.warning
                     caixa(f"**{titulo}.** {texto}", icon=icone)
