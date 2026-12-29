@@ -78,7 +78,7 @@ Se um link mudar, procure o arquivo atual na página de dados abertos da fonte e
 - Boa Esperança do Norte/MT (5101837, criado em 2025) está na população 2026 e na Anatel 2026 (5.571 municípios nas duas, 100% de cruzamento), mas **não existe no Censo 2022 nem na Anatel 2025**: fica sem domicílios, renda e crescimento.
 - O último mês publicado pela Anatel costuma estar **incompleto** (provedores pequenos enviam com atraso), e meses isolados têm picos e vales de envio. Os acessos são a **mediana de 3 meses** por provedor e município, em torno do mês de referência registrado em `docs/notas_dados.md` (janela jul–set/2026, centro agosto; mês não enviado = 0), não automaticamente o último mês disponível.
 - A Anatel **revisa a base** depois de publicar. Versão em uso: 30/11/2026 (hash na seção 2 das notas). Antes de trocar de versão, fazer um checkup como o da seção 7.
-- Alguns provedores **declaram na cidade errada** ou param de declarar. Quando a queda em 12 meses é menor que 30%, nenhum alerta pega (ex.: Pitanga/PR).
+- Alguns provedores **declaram na cidade errada** ou param de declarar. Provedor grande que some do Expandir com queda total menor que 30% tem alerta próprio, sem efeito no score (ex.: Pitanga/PR).
 - O município é uma média: sede urbana e área rural se misturam.
 
 | Pilar | Indicador | Cálculo |
@@ -97,6 +97,7 @@ Alertas na ficha:
 - **Município urbano + % via satélite alta = possível demanda reprimida.**
 - **Densidade muito baixa = possível sub-declaração** (provedores que não declaram à Anatel). No Expandir, tira o município do ranking: menos de 1 acesso por 100 habitantes ou menos de 10% da mediana do estado.
 - **Queda forte em 12 meses = conferir antes de acreditar na oportunidade** (provedor que fechou ou que parou de declarar; a densidade cai). No Expandir, o score usa a maior densidade entre hoje e 12 meses antes (`densidade_score`).
+- **Provedor grande sumiu = conferir se ele ainda atende** (só no Expandir, sem alerta de queda): tinha >= 20% dos acessos, não aparece nos 2 últimos meses da janela, e nenhum outro CNPJ ganhou >= 80% desse volume na saída (seria venda ou troca de CNPJ). Não muda o score.
 - **Mercado já com fibra = crescer aqui é tirar clientes de concorrentes** (só no Expandir: >= 80% dos acessos por fibra e contratos de Pessoa Física para >= 80% dos domicílios; o score pode ser alto pelos outros pilares).
 
 Os alertas marcam, não excluem, menos a sub-declaração no Expandir; os cortes ficam na CTE `regras` do `sql/03_score.sql`.

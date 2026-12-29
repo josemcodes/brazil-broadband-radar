@@ -56,13 +56,13 @@ Janela de dados: mediana de julho a setembro de 2026 (Anatel), Censo 2022 e esti
 |---|---|---|---|---|---|
 | 1º | Chapadão do Sul/MS | 90,0 | | Anápolis/GO | 80,4 |
 | 2º | Água Boa/MT | 86,2 | | Tubarão/SC ⚠️ | 80,3 |
-| 3º | Pitanga/PR | 84,7 | | Chapecó/SC | 77,8 |
+| 3º | Pitanga/PR 🔎 | 84,7 | | Chapecó/SC | 77,8 |
 | 4º | Sapezal/MT 🛰️ | 84,7 | | Jaboatão dos Guararapes/PE | 76,9 |
 | 5º | Aparecida do Taboado/MS | 84,6 | | Criciúma/SC | 76,9 |
 
-⚠️ queda de mais de 30% nos acessos em 12 meses (conferir antes de agir) · 🛰️ muito satélite em município urbano (possível demanda reprimida)
+⚠️ queda de mais de 30% nos acessos em 12 meses (conferir antes de agir) · 🛰️ muito satélite em município urbano (possível demanda reprimida) · 🔎 provedor grande que sumiu dos dados (conferir se ele ainda atende)
 
-**Pitanga pede conferência.** Uma provedora com cerca de 2 mil acessos parou de declarar em julho de 2026. A queda em 12 meses (24%) não chega ao corte de 30% do alerta. Se ela ainda atende a cidade, Pitanga ficaria perto do 24º lugar, e não em 3º.
+**Pitanga pede conferência.** Uma provedora com cerca de 2 mil acessos não aparece nos dados desde julho de 2026. A queda em 12 meses (24%) não chega ao corte de 30% do alerta de queda, mas o de provedor sumido marca o município. O alerta não muda a nota. Se ela ainda atende a cidade, Pitanga ficaria perto do 24º lugar, e não em 3º.
 
 - **Expandir:** cidades médias do agronegócio (MT, MS, GO e interior de SP), com renda alta, densidade baixa e mercado menos concentrado que o típico do modo (HHI mediano de 2.435 no top 20, contra 4.295 no Expandir).
 - **Converter:** cidades grandes e médias onde a Vivo tem fibra, mas pouca participação (Anápolis 6,9%, Tubarão 4,5%).
@@ -110,7 +110,7 @@ dados brutos (Anatel, IBGE)  ->  clean (SQL)  ->  indicadores (SQL)  ->  score (
      data/raw/                  01_clean.sql    02_indicadores.sql     03_score.sql    Parquet + GeoJSON
 ```
 
-A limpeza, os indicadores e o score são **SQL no DuckDB**; o Python fica nas bordas (download, leitura da planilha do IBGE, malha do mapa e app). O app lê só os arquivos de `data/gold/`. Um script de checagens (`src/checks.py`, 42 regras) confere cada camada: chaves únicas, somas que batem com o total publicado pela Anatel, participações entre 0 e 1, o sentido de cada pilar do score e se o arquivo do app é idêntico à tabela do banco.
+A limpeza, os indicadores e o score são **SQL no DuckDB**; o Python fica nas bordas (download, leitura da planilha do IBGE, malha do mapa e app). O app lê só os arquivos de `data/gold/`. Um script de checagens (`src/checks.py`, 44 regras) confere cada camada: chaves únicas, somas que batem com o total publicado pela Anatel, participações entre 0 e 1, o sentido de cada pilar do score e se o arquivo do app é idêntico à tabela do banco.
 
 ### Acessos: mediana de 3 meses
 
@@ -225,6 +225,7 @@ Marcam, não excluem, com uma exceção: a possível sub-declaração tira o mun
 | Alerta | Regra | Municípios | Leitura |
 |---|---|---|---|
 | ⚠️ Queda forte em 12 meses | acessos caíram mais de 30% | 219 | a densidade baixa pode ser um provedor que fechou ou parou de declarar; no Expandir, o score usa a maior densidade entre hoje e 12 meses antes |
+| 🔎 Provedor grande sumiu (só Expandir) | quem tinha 20% ou mais dos acessos do município não aparece em agosto nem em setembro de 2026, e nenhum outro ganhou 80% ou mais desse volume na saída | 74 | pode ter parado de declarar, fechado ou vendido a carteira; se ainda atende, a densidade real é maior e o município deveria estar mais abaixo. Não muda o score |
 | ⚠️ Possível sub-declaração | menos de 1 acesso por 100 habitantes ou, no Expandir, menos de 10% da mediana do estado | 116 | provedores que não declaram à Anatel; no Expandir, o município fica fora do ranking |
 | 🛰️ Satélite em área urbana | satélite em 20% ou mais dos acessos e menos de 30% de domicílios rurais | 234 | a rede fixa não chega bem: possível demanda reprimida (oportunidade) |
 | ℹ️ Mercado já com fibra (só Expandir) | fibra em 80% ou mais dos acessos e contratos de pessoa física para 80% ou mais dos domicílios do Censo 2022 | 737 | o score pode ser alto pelos outros pilares, mas crescer ali é tirar clientes de quem já tem fibra, não conectar quem não tem |
@@ -254,7 +255,7 @@ A chave entre todas as bases é o **código IBGE do município (7 dígitos)**. A
 
 - **Acesso não é cobertura.** Os dados mostram contratos de banda larga, não onde a rede chega.
 - **A densidade deste projeto é por 100 habitantes.** A densidade oficial da Anatel é por 100 domicílios: as duas não se comparam diretamente.
-- **Os dados são declarados pelas prestadoras.** Há provedores que não declaram (116 municípios com densidade baixa demais) e quedas que podem ser falha de envio (219 municípios). Os dois casos fazem o município parecer uma oportunidade maior do que é, e por isso têm alerta e tratamento no score do Expandir. O tratamento tem limites: se a queda foi real, o município perde pontos que merecia, e os cortes (1 acesso, 10% da mediana, 30% de queda) são escolhas. Quedas menores que 30% não têm alerta, mesmo quando vêm de uma provedora só que parou de declarar (caso de Pitanga/PR).
+- **Os dados são declarados pelas prestadoras.** Há provedores que não declaram (116 municípios com densidade baixa demais) e quedas que podem ser falha de envio (219 municípios). Os dois casos fazem o município parecer uma oportunidade maior do que é, e por isso têm alerta e tratamento no score do Expandir. O tratamento tem limites: se a queda foi real, o município perde pontos que merecia, e os cortes (1 acesso, 10% da mediana, 30% de queda) são escolhas. Quando a queda é menor que 30%, mas uma provedora grande sumiu, há só um alerta (74 municípios, caso de Pitanga/PR): a nota não muda, e os dados não dizem se ela fechou ou parou de declarar.
 - **Alguns provedores declaram na cidade errada.** Há trocas entre cidades de nome parecido e municípios com mais contratos do que casas, como Marco/CE (16.018 contratos de pessoa física para 7.594 domicílios). O erro faz o município parecer cheio e cair no ranking; nenhum dos 100 primeiros do Expandir está nessa situação.
 - **A mediana de 3 meses tem limites.** O último mês da janela (setembro de 2026) está incompleto, e para quem não o enviou a mediana vira o menor valor entre julho e agosto (0,23% dos acessos de 2026). Quedas que duram a janela inteira não são corrigidas.
 - **A Anatel revisa a base depois de publicar.** Os números daqui usam a versão de 30/11/2026 (arquivo publicado em 02/12/2026). Na troca da versão anterior por esta, 19 dos 20 primeiros do Expandir continuaram, mas Juína/MT foi do 3º para o 12º lugar, porque uma provedora enviou com atraso. Uma revisão futura pode mudar posições de novo.
@@ -288,7 +289,7 @@ python -m src.download          # baixa as bases para data/raw/ (o ZIP da Anatel
 python -m src.build             # roda os SQL no DuckDB e gera data/gold/municipios.parquet
 python -m src.malha             # gera data/gold/malha_municipios.geojson (uma vez)
 python -m src.pesos             # gera data/gold/pesos_critic.json (pesos definidos pelos dados)
-python -m src.checks            # roda as 42 checagens de qualidade
+python -m src.checks            # roda as 44 checagens de qualidade
 python -m src.sensibilidade     # análise de sensibilidade e explicação do 1º colocado
 ```
 
@@ -326,7 +327,7 @@ brazil-broadband-radar/
 │   ├── build.py              # roda os SQL no DuckDB e gera data/gold/
 │   ├── malha.py              # malha municipal simplificada para o mapa
 │   ├── pesos.py              # pesos definidos pelos dados (CRITIC)
-│   ├── checks.py             # 42 checagens de qualidade
+│   ├── checks.py             # 44 checagens de qualidade
 │   └── sensibilidade.py      # análise de sensibilidade do score
 ├── data/
 │   ├── raw/                  # dados brutos (fora do Git)

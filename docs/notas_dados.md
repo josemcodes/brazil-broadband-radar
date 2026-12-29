@@ -16,12 +16,13 @@ MVP completo e no ar. O score usa os pesos e o tratamento de dado suspeito adota
 | Pesos | demanda 25%, saturação 30%, renda 30%, concorrência 15% | 20% em cada um dos 5 pilares |
 | Possível sub-declaração | fora do ranking (116 municípios) | nenhum caso |
 | Queda de mais de 30% em 12 meses | alerta (216), e a nota usa a maior densidade entre hoje e 12 meses antes | só alerta (3) |
+| Provedor grande que sumiu dos dados | só alerta (74) | não se aplica |
 | 1º colocado | Chapadão do Sul/MS (90,0) | Anápolis/GO (80,4) |
 
 Um município fica sem score (Boa Esperança do Norte/MT, sem Censo 2022). Total: 5.571.
 
 - **Dados:** mediana de jul a set/2026 da Anatel, na versão de 30/11/2026 (seção 2); Censo 2022; população 2026. A base passou por um checkup antes do uso (seção 7).
-- **Checagens:** 42, todas passando.
+- **Checagens:** 44, todas passando.
 - **Onde está cada assunto:** decisões na seção 1, origem de cada indicador na 9, resultados e sensibilidade na 12, app e mapa na 13, pesos CRITIC na 14, o porquê dos pesos do Expandir na 15, histórico na 16.
 
 ---
@@ -52,6 +53,7 @@ Um município fica sem score (Boa Esperança do Norte/MT, sem Censo 2022). Total
 | **Converter continua com 20% por pilar** | A mesma conta sugeriu 20/24/24/12/20, mas o ganho ficou dentro da margem de erro (seção 15). | 29/12/2026 |
 | **Possível sub-declaração sai do ranking do Expandir** (densidade < 1, ou < 10% da mediana do estado) | Densidade baixa por falta de declaração viraria ponto de saturação. São 116 municípios (130 na base de novembro). Antes, a regra era só densidade < 1 e só marcava. | 29/12/2026 |
 | **Queda de mais de 30% em 12 meses: a nota do Expandir usa a maior densidade entre hoje e 12 meses antes** (`densidade_score`) | Um provedor que para de declarar derruba a densidade e faria o município subir. São Luís de Montes Belos/GO era o 1º, em parte por isso. | 29/12/2026 |
+| **Alerta para provedor grande que some dos dados** (só no Expandir, sem mudar a nota) | Pitanga/PR está em 3º sem uma provedora que tinha 40% dos acessos, e a queda de 24% não aciona o alerta de queda. O José aprovou o alerta; a regra e os cortes estão na seção 15. | 29/12/2026 |
 | **Base da Anatel atualizada para a versão de 30/11/2026** | O arquivo de novembro não existe mais na Anatel, e quem baixasse a base não chegaria aos números do projeto. O José aprovou com uma condição: um checkup completo antes. Nenhum critério de bloqueio foi atingido (seção 7). Pesos, cortes e janela não mudaram. | 29/12/2026 |
 
 As decisões sobre fibra, tipo de produto e `TELEFONICA GLOBAL SOLUTIONS` são **decisões nossas, pela evidência dos dados**: o glossário da Anatel (2019) não define essas colunas e o dicionário de dados atual não foi encontrado (seção 8). Documentar assim no README.
@@ -71,9 +73,10 @@ As decisões sobre fibra, tipo de produto e `TELEFONICA GLOBAL SOLUTIONS` são *
 - **Concorrência: HHI menor = melhor nos dois modos.** A presença da Vivo pesa de formas opostas nos dois modos (ausência no Expandir, presença com participação baixa no Converter), mas não houve bom motivo para inverter o HHI: mercado pulverizado é mais fácil tanto para entrar quanto para ganhar clientes.
 - **Score = média ponderada dos percentis × 100.** Expandir: demanda 25%, saturação 30%, renda 30% e concorrência 15%, desde 29/12/2026 (seção 15). Converter: 20% por pilar, com o espaço de conversão = participação da Vivo menor é melhor. O app recalcula com outros pesos a partir dos percentis.
 - **Município sem algum indicador fica 'Sem dados' e sem score** (só Boa Esperança do Norte).
-- **Quatro alertas** (cortes na CTE `regras` do `03_score.sql`). Marcam, não excluem, menos a sub-declaração no Expandir. Os cortes foram escolhidos pela distribuição, não vêm de fonte oficial.
+- **Cinco alertas** (cortes na CTE `regras` do `03_score.sql`). Marcam, não excluem, menos a sub-declaração no Expandir. Os cortes foram escolhidos pela distribuição, não vêm de fonte oficial.
   - *Sub-declaração:* densidade < 1 ou, no Expandir, < 10% da mediana do estado. 116 municípios.
   - *Queda forte:* crescimento em 12 meses < −30%. 219 municípios.
+  - *Provedor grande sumiu* (só no Expandir, desde 29/12/2026): 74 municípios. Regra na seção 15.
   - *Satélite urbano:* satélite >= 20% dos acessos e rural < 30% dos domicílios. 234 municípios. É **oportunidade** (demanda reprimida), não algo a evitar: no rural, o satélite é natural; no urbano, sugere falta de rede fixa.
   - *Mercado já com fibra* (só no Expandir, desde 19/12/2026): fibra >= 80% dos acessos e contratos de pessoa física >= 80% dos domicílios. 737 municípios.
 
@@ -252,9 +255,9 @@ Feito em 29/12/2026, a pedido do José, antes de trocar a base. Os critérios fo
 
 - **Cidade trocada.** Prestadoras que lançam os acessos na cidade errada, muitas vezes a de nome vizinho na lista: Araçuaí e Araçaí, Anicuns e Anhanguera, Nazaré e Muritiba. A mediana corrige quando dura um mês só. Na janela, a Gnet saiu de Vera Cruz/BA e apareceu em Capim Grosso/BA. Vera Cruz tem o alerta de queda e fica em 112º.
 - **Contratos demais.** 115 municípios têm mais de 1,2 contrato de pessoa física por domicílio (110 antes). Parte é cidade de praia, parte é erro. Eles perdem pontos, não ganham: o melhor do Expandir está em 345º. Sem os 115, os 20 primeiros do Expandir seriam os mesmos.
-- **Prestadora que sumiu sem alerta.** Em 95 municípios do Expandir, uma prestadora com 20% ou mais dos acessos não enviou agosto nem setembro, e a queda total ficou abaixo de 30%. Se todas as prestadoras assim (3.246 casos no país, 517 mil acessos) ainda atendessem, 18 dos 20 primeiros e 98 dos 100 primeiros do Expandir continuariam.
+- **Prestadora que sumiu sem alerta.** Em 95 municípios do Expandir, uma prestadora com 20% ou mais dos acessos não enviou agosto nem setembro, e a queda total ficou abaixo de 30%. Se todas as prestadoras assim (3.246 casos no país, 517 mil acessos) ainda atendessem, 18 dos 20 primeiros e 98 dos 100 primeiros do Expandir continuariam. *Virou alerta no mesmo dia: a regra final separa as vendas e marca 74 municípios (seção 15).*
 
-**O que escapa das regras no topo:**
+**O que escapava das regras no topo** (Pitanga, Aquidauana e Camapuã têm hoje o alerta de provedor sumido):
 
 - **Pitanga/PR (3º).** A Paraná Web tinha 2.097 acessos em junho e não enviou mais nada, nem em outubro. A queda em 12 meses é de 24%, abaixo do corte de 30%. Com ela, a densidade iria de 9,1 para 15,0, e a cidade para o 24º lugar. A base de novembro já tinha o mesmo problema (4º).
 - **Bonito/MS (8º), Aquidauana/MS (9º) e Camapuã/MS (18º)** também perderam uma prestadora em 2026. Com a maior densidade dos últimos 24 meses, continuariam entre os 100 primeiros (15º, 12º e 55º).
@@ -287,6 +290,7 @@ Fonte e colunas de cada indicador do CLAUDE.md. Base da Anatel: **mediana de jul
 | Densidade (`densidade`, na ficha) | Anatel + População 2026 | acessos ÷ `POPULAÇÃO ESTIMADA` × 100 |
 | **Densidade usada na nota** (`densidade_score`) | Anatel 2025 + 2026, População 2026 | igual à `densidade`, menos no Expandir com queda de mais de 30% em 12 meses: a maior entre a de hoje e `100 × acessos_12m_antes ÷ população 2026` |
 | Participação da Vivo | Anatel | acessos com `Grupo Econômico = 'TELEFONICA'` ÷ acessos totais |
+| Provedor que sumiu (`provedor_sumido`, `acessos_provedor_sumido`) | Anatel 2025 + 2026 | `Empresa` e mediana dos acessos de out/2025 a jun/2026 de quem não aparece em ago e set/2026 (tabela `provedores_sumidos`) |
 | % fibra | Anatel | acessos com `Meio de Acesso = 'Fibra'` ÷ acessos totais |
 | % via satélite | Anatel | acessos com `Meio de Acesso = 'Satélite'` ÷ acessos totais |
 | Crescimento 12 meses | Anatel 2025 + 2026 | acessos ago/2026 ÷ acessos ago/2025 − 1, ligados pela data (sem `LAG`) |
@@ -309,7 +313,7 @@ Chave de todos os joins: código IBGE de 7 dígitos como texto (`cod_ibge`). Nom
 
 ## 10. Checagens de qualidade
 
-O `src/checks.py` tem **42 checagens, e todas passam** (última rodada: 29/12/2026). A lista fica como registro do porquê de cada uma. As primeiras vieram das revisões do `sql/01_clean.sql` e do `sql/02_indicadores.sql` pelo subagente `sql-reviewer` (28/11/2026). A de mês de referência errado foi testada: com `2026-08-15`, 3 checagens falham.
+O `src/checks.py` tem **44 checagens, e todas passam** (última rodada: 29/12/2026). A lista fica como registro do porquê de cada uma. As primeiras vieram das revisões do `sql/01_clean.sql` e do `sql/02_indicadores.sql` pelo subagente `sql-reviewer` (28/11/2026). A de mês de referência errado foi testada: com `2026-08-15`, 3 checagens falham.
 
 **`src/checks.py` (Etapa 5), camada clean:**
 
@@ -348,6 +352,7 @@ O `src/checks.py` tem **42 checagens, e todas passam** (última rodada: 29/12/20
 - 39ª: o JSON do CRITIC tem os pilares de cada modo, pesos > 0 e soma 1 (seção 14).
 - 40ª (19/12/2026): o alerta de mercado com fibra só aparece no Expandir (seção 13).
 - 41ª e 42ª (29/12/2026): a regra de sub-declaração e a `densidade_score` (seção 15).
+- 43ª e 44ª (29/12/2026): a tabela `provedores_sumidos`, refeita por outro caminho, e a regra do alerta de provedor sumido (seção 15).
 
 ---
 
@@ -355,7 +360,6 @@ O `src/checks.py` tem **42 checagens, e todas passam** (última rodada: 29/12/20
 
 Prints, deploy no Streamlit Community Cloud e link no README: feitos em 28 e 29/11/2026. O que resta:
 
-- **Provedora que para de declarar, com queda menor que 30%:** decidir se vira alerta. Caso concreto: Pitanga/PR (seção 7).
 - **Próxima janela:** outubro ainda está incompleto. Quando andar, a compra da Desktop pela Claro passa a juntar as duas no HHI; medido na janela atual, os 20 primeiros não mudam.
 - **Pesos CRITIC:** decidir se o cálculo passa a usar os mesmos municípios e a mesma densidade da nota (seção 14). O efeito é pequeno.
 - **Modelo de penetração esperada (V2):** fica para depois.
@@ -367,17 +371,17 @@ Prints, deploy no Streamlit Community Cloud e link no README: feitos em 28 e 29/
 
 Medido em 29/12/2026 no `data/gold/municipios.parquet`, janela jul a set/2026. Base da Anatel de 30/11/2026. Os resultados com a base de novembro e com pesos iguais estão na seção 16.
 
-| Modo | Municípios | No ranking | Score mín. / máx. | Sub-declaração | Satélite urbano | Queda > 30% | Já com fibra |
-|---|---|---|---|---|---|---|---|
-| Expandir | 5.114 | 4.998 | 9,2 / 90,0 | 116 (fora do ranking) | 234 | 216 | 737 |
-| Converter | 456 | 456 | 13,8 / 80,4 | 0 | 0 | 3 | não se aplica |
-| Sem dados | 1 (Boa Esperança do Norte) | – | – | – | – | – | – |
+| Modo | Municípios | No ranking | Score mín. / máx. | Sub-declaração | Satélite urbano | Queda > 30% | Provedor sumiu | Já com fibra |
+|---|---|---|---|---|---|---|---|---|
+| Expandir | 5.114 | 4.998 | 9,2 / 90,0 | 116 (fora do ranking) | 234 | 216 | 74 | 737 |
+| Converter | 456 | 456 | 13,8 / 80,4 | 0 | 0 | 3 | não se aplica | não se aplica |
+| Sem dados | 1 (Boa Esperança do Norte) | – | – | – | – | – | – | – |
 
-**Top 10 Expandir:** Chapadão do Sul/MS (90,0), Água Boa/MT (86,2), Pitanga/PR (84,7, conferir: seção 7), Sapezal/MT (84,7, satélite urbano), Aparecida do Taboado/MS (84,6), Santa Fé do Sul/SP (82,7), Ivinhema/MS (82,6), Bonito/MS (82,5, satélite urbano), Aquidauana/MS (82,3, satélite urbano), Silvânia/GO (82,0, satélite urbano). Perfil: cidades médias do agro (MT, MS, GO, interior de SP), com renda alta e densidade baixa.
+**Top 10 Expandir:** Chapadão do Sul/MS (90,0), Água Boa/MT (86,2), Pitanga/PR (84,7, provedor sumiu), Sapezal/MT (84,7, satélite urbano), Aparecida do Taboado/MS (84,6), Santa Fé do Sul/SP (82,7), Ivinhema/MS (82,6), Bonito/MS (82,5, satélite urbano), Aquidauana/MS (82,3, satélite urbano e provedor sumiu), Silvânia/GO (82,0, satélite urbano). Perfil: cidades médias do agro (MT, MS, GO, interior de SP), com renda alta e densidade baixa.
 
 **Top 10 Converter:** Anápolis/GO (80,4), Tubarão/SC (80,3, queda −39%), Chapecó/SC (77,8), Jaboatão dos Guararapes/PE (76,9), Criciúma/SC (76,9), Fortaleza/CE (76,4), Recife/PE (76,2), Gravataí/RS (76,1), Salvador/BA (75,3), Olinda/PE (75,2). Perfil: cidades grandes e médias com fibra da Vivo e participação baixa (ex.: Fortaleza 8,0%, Anápolis 6,9%, Tubarão 4,5%).
 
-**Alertas no topo do Expandir:** queda > 30%: 1 no top 20 (Auriflama/SP, 13º) e 5 no top 100. Satélite urbano: 6 no top 20 e 20 no top 100. Mercado já com fibra: nenhum no top 100. **No Converter:** 1 queda no top 20 (Tubarão), a mesma no top 100.
+**Alertas no topo do Expandir:** queda > 30%: 1 no top 20 (Auriflama/SP, 13º) e 5 no top 100. Provedor grande que sumiu: 3 no top 20 e 4 no top 100. Satélite urbano: 6 no top 20 e 20 no top 100. Mercado já com fibra: nenhum no top 100. **No Converter:** 1 queda no top 20 (Tubarão), a mesma no top 100.
 
 **Municípios que o José conhece:** São Paulo (Converter, 247º de 456, score 48,5: maior mercado e renda alta, mas a Vivo já tem 44,8%), Itajubá (Converter, 354º, score 40,5: Vivo com 7,8%, mas densidade alta e mercado dominado pela G6) e Maria da Fé (Expandir, 1.652º de 4.998, score 55,7).
 
@@ -469,7 +473,7 @@ Lê só `data/gold/` (Parquet, GeoJSON e JSON do CRITIC), com `@st.cache_data`: 
 | **Localizar município** | Lista os **5.571 municípios**, de qualquer modo. Município de outro modo ou de outra UF mostra o motivo e um botão que leva até ele; fora do ranking por sub-declaração, explica por quê; Boa Esperança do Norte mostra por que não tem score. Clicar no ranking ou no mapa faz o mesmo que buscar. |
 | **Ranking** | Municípios do modo que têm score, com a nota em barra e os alertas em texto. |
 | **Mapa** | Ao lado do ranking, só com os municípios que têm score. Quatro faixas fixas de cor. O município localizado ganha borda branca e zoom. |
-| **Ficha** | Oito indicadores, os pontos de cada pilar (que acompanham os pesos escolhidos e somam o score), os alertas e um resumo por regras. No Expandir com queda forte, uma linha avisa que a nota usa a densidade de 12 meses antes. |
+| **Ficha** | Oito indicadores, os pontos de cada pilar (que acompanham os pesos escolhidos e somam o score), os alertas e um resumo por regras. No Expandir com queda forte, uma linha avisa que a nota usa a densidade de 12 meses antes. No alerta de provedor sumido, a ficha diz qual provedor é e quantos acessos tinha. |
 
 **Faixas do mapa hoje** (0–35 fraco, 35–60 regular, 60–80 bom, 80–100 ótimo): no Expandir, 530 / 3.433 / 1.019 / 16 municípios; no Converter, 51 / 302 / 101 / 2. O score é uma média de percentis, e por isso a maioria fica no meio.
 
@@ -615,6 +619,38 @@ Medido com a base de novembro, para isolar o efeito da regra. As contagens de ho
 - Dos 253 municípios do Expandir com queda forte, 204 continuam no ranking, com a densidade de antes da queda; os outros 49 já saem por sub-declaração.
 - No top 100, 5 municípios têm alerta de queda.
 
+### Alerta de provedor que sumiu (só no Expandir)
+
+O alerta de queda olha o total do município. Uma provedora pode sumir e o total cair menos de 30%, porque as outras cresceram: a densidade fica baixa demais, e nada avisa. É o caso de Pitanga/PR.
+
+**A regra** (tabela `provedores_sumidos` no `02_indicadores.sql`, cortes na CTE `regras` do `03_score.sql`):
+
+| Parte da regra | Valor | Por quê |
+|---|---|---|
+| Quando sumiu | nenhum acesso em ago nem em set/2026 | um mês só é atraso de envio comum. Com os dois em zero, a mediana de jul a set dá zero e a provedora sai da densidade |
+| Tamanho antes | mediana de out/2025 a jun/2026, com mês não enviado = 0 | são os 9 meses entre as duas janelas. Um mês de pico não conta, e quem declarou menos de 5 meses fica de fora |
+| Grande | 20% ou mais dos acessos, contando os dela | nos marcados, a volta da provedora faria o município perder 412 posições (mediana). Na faixa de 15% a 20%, seriam 261 |
+| Não foi venda | nenhum outro CNPJ ganhou 80% ou mais do volume dela na saída | nenhum caso fica entre 80% e 90%: dali para cima, alguém absorveu quase tudo |
+| Sem repetir | fora de quem tem alerta de queda ou está fora do ranking | os dois já avisam que a densidade está baixa demais, e a nota já trata disso |
+
+**Como a venda é separada.** Para cada outro CNPJ do município, o salto é a diferença entre os 2 meses até a saída (o menor) e os 2 seguintes (o maior), limitada ao que ele tem na mediana de hoje. O limite importa: se os clientes foram para um CNPJ que ainda não entra na conta, a densidade continua baixa, e o alerta fica. Exemplo: em Cambira/PR, a Ligga trocou de CNPJ em maio (531 acessos saíram e 534 entraram).
+
+**Resultado:** 124 municípios perderam uma provedora grande assim. Em 50 há sinal de venda ou troca de CNPJ, e **74 ficam com o alerta**: 3 no top 20 (Pitanga 3º, Aquidauana 9º e Camapuã 18º) e 4 no top 100 (mais Iranduba/AM, 98º). Se a provedora ainda atende, cada um iria para 24º, 12º, 50º e 210º.
+
+| Se o corte fosse outro | Marcados | No top 100 |
+|---|---|---|
+| Grande = 15% / 25% / 30% | 109 / 50 / 35 | 7 / 4 / 3 |
+| Venda = 50% / 70% / 90% | 67 / 72 / 74 | 4 / 4 / 4 |
+
+**Limites:**
+
+- Os dados não dizem se a provedora fechou, parou de declarar ou vendeu os clientes para mais de uma empresa. Em 33 dos 74 o total do município até cresceu em 12 meses. Por isso o alerta só marca.
+- O corte de 20% deixa Bonito/MS (8º) de fora por pouco: a M2 Fibra Ótica tinha 19,97%. Com ela, Bonito iria para 12º.
+- O salto pode ser coincidência: outra provedora que chegou no mesmo mês, com volume parecido, tira o alerta.
+- No Converter, a mesma regra marcaria 2 municípios, Formosa/GO (299º) e Três Pontas/MG (377º). Ficou só no Expandir.
+
+O score, as posições e os percentis são idênticos aos de antes do alerta nos 5.571 municípios.
+
 ### Duas correções de leitura
 
 - **R² de 0,31 da fibra da Vivo (seção 14).** Vem em boa parte da diferença entre São Paulo e o resto do país. Com estados inteiros fora do treino, cai para cerca de 0,04.
@@ -638,6 +674,7 @@ O que foi trocado, com a data e o motivo. Os textos abaixo da linha do tempo sã
 | 19/12/2026 | Visual de painel, clique no ranking e no mapa, alerta de mercado com fibra, leitura por casa | uso do app pelo José | seção 13 |
 | 29/12/2026 | Pesos do Expandir em 25/30/30/15, sub-declaração fora do ranking, `densidade_score` | auditoria: a concorrência decidia 40% da nota e a saturação, 7%; o 1º colocado vinha de uma queda suspeita | seção 15 |
 | 29/12/2026 | Base da Anatel de novembro trocada pela de 30/11/2026 | o arquivo antigo saiu do ar, e o novo traz envios atrasados | seções 2, 7 e 12 |
+| 29/12/2026 | Alerta de provedor grande que sumiu dos dados | Pitanga/PR em 3º sem aviso nenhum | seção 15 |
 | 29/12/2026 | Estas notas reorganizadas: estado atual primeiro, histórico aqui | os resultados antigos apareciam como se fossem os de hoje | – |
 
 ### Status e próximos passos (até 28/11/2026)
